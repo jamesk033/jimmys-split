@@ -3,8 +3,8 @@ import { titleCase } from "@/lib/title-case";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors } from "@dnd-kit/core";
-import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
-import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { restrictToHorizontalAxis, restrictToVerticalAxis } from "@dnd-kit/modifiers";
+import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, horizontalListSortingStrategy, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { addToDay, deleteDay, deleteExercise, importSplit, reorder, replaceSplit, saveDay, saveExercise, setDayExercises } from "@/app/actions/lift";
 import { parseSplit, splitToText } from "@/lib/import";
@@ -37,8 +37,8 @@ function Grip({ label, listeners, attributes }: { label: string; listeners?: Rec
   );
 }
 
-/** A vertical list you reorder by dragging each item's grip. */
-function SortableList<T>({ items, keyOf, onReorder, render, className }: { items: T[]; keyOf: (t: T, i: number) => string; onReorder: (from: number, to: number) => void; render: (t: T, i: number, grip: React.ReactNode, dragging: boolean) => React.ReactNode; className?: string }) {
+/** A list you reorder by dragging each item's grip: vertical, or a side-by-side row with `horizontal`. */
+function SortableList<T>({ items, keyOf, onReorder, render, className, itemClassName, horizontal = false }: { items: T[]; keyOf: (t: T, i: number) => string; onReorder: (from: number, to: number) => void; render: (t: T, i: number, grip: React.ReactNode, dragging: boolean) => React.ReactNode; className?: string; itemClassName?: string; horizontal?: boolean }) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 120, tolerance: 8 } }),
@@ -49,7 +49,7 @@ function SortableList<T>({ items, keyOf, onReorder, render, className }: { items
     <DndContext
       sensors={sensors}
       collisionDetection={closestCenter}
-      modifiers={[restrictToVerticalAxis]}
+      modifiers={[horizontal ? restrictToHorizontalAxis : restrictToVerticalAxis]}
       onDragEnd={({ active, over }) => {
         if (!over || active.id === over.id) return;
         const from = keys.indexOf(String(active.id));
@@ -57,10 +57,10 @@ function SortableList<T>({ items, keyOf, onReorder, render, className }: { items
         if (from >= 0 && to >= 0) onReorder(from, to);
       }}
     >
-      <SortableContext items={keys} strategy={verticalListSortingStrategy}>
+      <SortableContext items={keys} strategy={horizontal ? horizontalListSortingStrategy : verticalListSortingStrategy}>
         <ol className={className}>
           {items.map((t, i) => (
-            <SortableItem key={keys[i]} id={keys[i]} label={String(keys[i])}>
+            <SortableItem key={keys[i]} id={keys[i]} label={String(keys[i])} className={itemClassName}>
               {(grip, dragging) => render(t, i, grip, dragging)}
             </SortableItem>
           ))}
@@ -70,10 +70,10 @@ function SortableList<T>({ items, keyOf, onReorder, render, className }: { items
   );
 }
 
-function SortableItem({ id, label, children }: { id: string; label: string; children: (grip: React.ReactNode, dragging: boolean) => React.ReactNode }) {
+function SortableItem({ id, label, className, children }: { id: string; label: string; className?: string; children: (grip: React.ReactNode, dragging: boolean) => React.ReactNode }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
   return (
-    <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition, zIndex: isDragging ? 10 : undefined, position: "relative" }} className={cx("min-w-0", isDragging && "opacity-90 shadow-2xl")}>
+    <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition, zIndex: isDragging ? 10 : undefined, position: "relative" }} className={cx("min-w-0", className, isDragging && "opacity-90 shadow-2xl")}>
       {children(<Grip label={label} listeners={listeners as Record<string, unknown>} attributes={attributes as unknown as Record<string, unknown>} />, isDragging)}
     </li>
   );
@@ -232,10 +232,12 @@ function Rotation({ days, exercises, units, preview }: { days: WorkoutDay[]; exe
   useEffect(() => setOrder(days), [days]);
   return (
     <div className="grid gap-3">
-      <p className="text-[13px] text-muted">Runs top to bottom, then repeats. Hold a grip to drag. Tap an exercise to edit it.</p>
+      <p className="text-[13px] text-muted">Runs left to right, then repeats. Swipe to see every day. Hold a grip to drag. Tap an exercise to edit it.</p>
       {order.length ? (
         <SortableList
-          className="grid min-w-0 gap-3 lg:grid-cols-2"
+          horizontal
+          className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-4 px-4 pb-3 lg:mx-0 lg:scroll-px-0 lg:px-0"
+          itemClassName="w-[85vw] max-w-[380px] shrink-0 snap-start sm:w-[360px]"
           items={order}
           keyOf={(d) => d.id}
           onReorder={(from, to) => {
