@@ -6,6 +6,7 @@ import { getContext, getDays, getExercises, seedFromTemplate } from "@/lib/data"
 import { parseSplit } from "@/lib/import";
 import { setsFromDay } from "@/lib/lift";
 import { todayIn } from "@/lib/time";
+import { dayKey, twinsOf, unifyTwins } from "@/lib/twins";
 import { fromUnit } from "@/lib/units";
 
 export type ActionResult = { ok: true; id?: string } | { ok: false; error: string };
@@ -167,10 +168,16 @@ export async function importSplit(text: string): Promise<ActionResult & { days?:
  */
 export async function replaceSplit(text: string): Promise<ActionResult> {
   if (typeof text !== "string" || text.length > 30000) return { ok: false, error: "That's too long." };
-  const days = parseSplit(text);
-  if (days.length > 40) return { ok: false, error: "Up to 40 days." };
+  const parsed = parseSplit(text);
+  if (parsed.length > 40) return { ok: false, error: "Up to 40 days." };
   const ctx = await getContext();
   if (ctx.guest) return { ok: false, error: "Make a free account to edit a split." };
+  // Same-name days stay identical: the one that was edited wins.
+  const before = new Map<string, string[]>();
+  for (const d of await getDays(ctx)) if (!before.has(dayKey(d.name))) before.set(dayKey(d.name), d.exerciseIds);
+  const exNames = new Map((await getExercises(ctx)).map((e) => [e.id, e.name.trim().toLowerCase()]));
+  for (const [k, ids] of before) before.set(k, ids.map((id) => exNames.get(id) ?? ""));
+  const days = unifyTwins(parsed, before);
   const units = ctx.settings.units ?? "lb";
   const existing = await getExercises(ctx);
   const byName = new Map(existing.map((e) => [e.name.trim().toLowerCase(), e]));
@@ -260,6 +267,29 @@ async function pruneUnused(ctx: Awaited<ReturnType<typeof getContext>>) {
   if (gone.length) await ctx.supabase.from("lift_exercises").delete().in("id", gone);
 }
 
+/** Copies a day's exercises onto every other day with the same name (lib/twins.ts). */
+async function syncTwins(ctx: Awaited<ReturnType<typeof getContext>>, dayId: string): Promise<string | null> {
+  const { data: days } = await ctx.supabase.from("lift_days").select("id,name");
+  const twins = twinsOf((days ?? []).map((d) => ({ id: String(d.id), name: String(d.name) })), dayId);
+  if (!twins.length) return null;
+  const { data: src, error } = await ctx.supabase.from("lift_day_exercises").select("exercise_id").eq("day_id", dayId).order("position").order("created_at");
+  if (error) return error.message;
+  const list = [...new Set((src ?? []).map((r) => String(r.exercise_id)))];
+  for (const t of twins) {
+    const { data: old } = await ctx.supabase.from("lift_day_exercises").select("id").eq("day_id", t.id);
+    if (list.length) {
+      const { error: e1 } = await ctx.supabase.from("lift_day_exercises").insert(list.map((exercise_id, position) => ({ user_id: ctx.userId, day_id: t.id, exercise_id, position })));
+      if (e1) return e1.message;
+    }
+    const oldIds = (old ?? []).map((r) => String(r.id));
+    if (oldIds.length) {
+      const { error: e2 } = await ctx.supabase.from("lift_day_exercises").delete().in("id", oldIds);
+      if (e2) return e2.message;
+    }
+  }
+  return null;
+}
+
 // ---------- workout days ----------
 
 export async function saveDay(raw: unknown): Promise<ActionResult> {
@@ -304,6 +334,8 @@ export async function setDayExercises(dayId: string, exerciseIds: string[]): Pro
     const { error } = await ctx.supabase.from("lift_day_exercises").delete().in("id", oldIds);
     if (error) return fail(error);
   }
+  const twinErr = await syncTwins(ctx, dayId);
+  if (twinErr) return { ok: false, error: `Saved, but the other days with this name didn't update: ${twinErr}` };
   await pruneUnused(ctx);
   revalidatePath("/", "layout");
   return { ok: true };
@@ -330,6 +362,8 @@ export async function addToDay(dayId: string, rawName: string): Promise<ActionRe
   const { data: lastItem } = await ctx.supabase.from("lift_day_exercises").select("position").eq("day_id", dayId).order("position", { ascending: false }).limit(1);
   const { error } = await ctx.supabase.from("lift_day_exercises").insert({ user_id: ctx.userId, day_id: dayId, exercise_id: id, position: (lastItem?.[0]?.position ?? -1) + 1 });
   if (error) return fail(error);
+  const twinErr = await syncTwins(ctx, dayId);
+  if (twinErr) return { ok: false, error: `Added, but the other days with this name didn't update: ${twinErr}` };
   revalidatePath("/", "layout");
   return { ok: true, id };
 }

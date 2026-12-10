@@ -1,4 +1,5 @@
 "use client";
+import { dayKey, twinsOf } from "@/lib/twins";
 import { titleCase } from "@/lib/title-case";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
@@ -81,7 +82,7 @@ function SortableItem({ id, label, className, children }: { id: string; label: s
 
 // ---------- one day in the rotation ----------
 
-function DayCard({ day, index, grip, exercises, units, onDeleted, preview }: { day: WorkoutDay; index: number; grip: React.ReactNode; exercises: Exercise[]; units: Units; onDeleted: () => void; preview: boolean }) {
+function DayCard({ day, index, grip, exercises, units, onDeleted, preview, twins = 0 }: { day: WorkoutDay; index: number; grip: React.ReactNode; exercises: Exercise[]; units: Units; onDeleted: () => void; preview: boolean; twins?: number }) {
   const router = useRouter();
   const [name, setName] = useState(day.name);
   const [ids, setIds] = useState(day.exerciseIds);
@@ -104,8 +105,8 @@ function DayCard({ day, index, grip, exercises, units, onDeleted, preview }: { d
       start(async () => {
         const res = await setDayExercises(day.id, next);
         setErr(res.ok ? "" : res.error);
-        // Something taken off its last day leaves the exercise list, so reload it.
-        if (res.ok && refresh) router.refresh();
+        // Something taken off its last day leaves the exercise list, and same-name days change too, so reload.
+        if (res.ok && (refresh || twins > 0)) router.refresh();
       });
   };
   const add = () => {
@@ -151,6 +152,7 @@ function DayCard({ day, index, grip, exercises, units, onDeleted, preview }: { d
         </ConfirmDelete>
       </div>
       {nameSave.state !== "idle" && nameSave.state !== "saved" && <SaveBadge state={nameSave.state} error={nameSave.error} />}
+      {twins > 0 && <p className="px-1 text-[12px] text-muted">Linked: changes here copy to the other {twins} {titleCase(day.name)} {twins === 1 ? "day" : "days"}.</p>}
 
       {ids.length ? (
         <SortableList
@@ -248,6 +250,7 @@ function Rotation({ days, exercises, units, preview }: { days: WorkoutDay[]; exe
           render={(d, i, g) => (
             <DayCard
               day={d}
+              twins={twinsOf(order, d.id).length}
               index={i}
               grip={g}
               exercises={exercises}
@@ -508,7 +511,9 @@ function ExerciseList({ exercises, days, units, preview }: { exercises: Exercise
                 setMsg(null);
                 // Put it on each picked day; the first one creates it, the rest reuse it.
                 const picked = days.filter((d) => onDays.includes(d.id) && !hasIt(d));
-                for (const dayId of picked.map((d) => d.id)) {
+                // Same-name days copy each other, so add once per name.
+                const once = picked.filter((d, i) => picked.findIndex((x) => dayKey(x.name) === dayKey(d.name)) === i);
+                for (const dayId of once.map((d) => d.id)) {
                   const res = await addToDay(dayId, n);
                   if (!res.ok) return setMsg({ ok: false, text: res.error });
                 }
@@ -540,7 +545,11 @@ function ExerciseList({ exercises, days, units, preview }: { exercises: Exercise
                       aria-pressed={on}
                       disabled={already}
                       title={already ? "Already on this day" : undefined}
-                      onClick={() => setOnDays((x) => (on ? x.filter((y) => y !== d.id) : [...x, d.id]))}
+                      onClick={() => {
+                        // Same-name days are one workout: pick them together.
+                        const group = [d.id, ...twinsOf(days, d.id).map((t) => t.id)];
+                        setOnDays((x) => (on ? x.filter((y) => !group.includes(y)) : [...new Set([...x, ...group])]));
+                      }}
                       className={cx("min-h-10 rounded-lg border px-3 text-[14px]", already ? "border-amber-400/50 bg-amber-400/10 text-amber-300" : on ? "border-accent bg-accent/15 font-semibold text-ink" : "border-line bg-bg text-muted hover:text-ink")}
                     >
                       {titleCase(d.name)}
