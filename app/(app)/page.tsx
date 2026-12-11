@@ -31,7 +31,7 @@ export default async function HomePage() {
     { label: "Pick lbs or kg", href: "/settings", done: !!ctx.settings.units },
     { label: "Set up your split", href: "/split", done: days.length > 0 },
     { label: "Fill in your weights", href: "/split", done: exercises.some((e) => e.weight_lb !== null) },
-    { label: "Write your key notes and checklists", href: "/notes", done: notes.some((n) => n.body.trim()) || checklist.length > 0 },
+    { label: "Write your checklists", href: "/notes", done: notes.some((n) => n.body.trim()) || checklist.length > 0 },
     { label: "Log your first workout", href: "/workout", done: sessions.some(isWorkout) },
   ];
 

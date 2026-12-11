@@ -1,8 +1,8 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
-import { deleteChecklistItem, deleteNote, reorder, saveChecklistItem, saveChecklistLabel, saveNote } from "@/app/actions/lift";
-import { KIND_LABEL, kindLabel, type ChecklistItem, type ChecklistLabels, type ChecklistKind, type Note } from "@/lib/types";
+import { deleteChecklistItem, deleteNote, reorder, saveChecklistItem, saveChecklistLabel, saveNote, savePageText } from "@/app/actions/lift";
+import { KIND_LABEL, kindLabel, type ChecklistItem, type ChecklistLabels, type PageText, type ChecklistKind, type Note } from "@/lib/types";
 import { ConfirmDelete } from "./confirm-delete";
 import { titleCase } from "@/lib/title-case";
 import { IconTrash } from "./icons";
@@ -57,6 +57,21 @@ function ItemRow({ item, grip, onDelete }: { item: ChecklistItem; grip: React.Re
       <Input aria-label="Checklist item" value={body} onChange={(e) => setBody(e.target.value)} onBlur={() => setBody((x) => titleCase(x))} maxLength={200} className={save.state === "error" ? "border-loss" : undefined} />
       <Remove label={body} onDelete={onDelete} />
     </>
+  );
+}
+
+const DEFAULT_TITLE = "Checklists";
+const DEFAULT_SUB = "Before, after and refueling.";
+
+/** One line of the page header, edited in place while editing; saves on its own. */
+function HeaderField({ k, initial, label, placeholder, big = false, preview }: { k: "notes_title" | "notes_sub"; initial: string; label: string; placeholder: string; big?: boolean; preview: boolean }) {
+  const [v, setV] = useState(initial);
+  const save = useAutosave(v, (x) => savePageText(k, x), { enabled: !preview });
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      <Input aria-label={label} value={v} onChange={(e) => setV(e.target.value)} maxLength={200} placeholder={placeholder} className={big ? "min-w-0 text-xl font-bold text-ink" : "min-w-0 text-[14px] text-ink"} />
+      {save.state !== "idle" && save.state !== "saved" && <SaveBadge state={save.state} error={save.error} />}
+    </span>
   );
 }
 
@@ -128,7 +143,7 @@ function ChecklistCard({ kind, items, editing, labels, preview }: { kind: Checkl
   );
 }
 
-export function NotesEditor({ notes, checklist, labels = {}, preview = false }: { notes: Note[]; checklist: ChecklistItem[]; labels?: ChecklistLabels; preview?: boolean }) {
+export function NotesEditor({ notes, checklist, labels = {}, pageText = {}, preview = false }: { notes: Note[]; checklist: ChecklistItem[]; labels?: ChecklistLabels; pageText?: PageText; preview?: boolean }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [order, setOrder, move] = useOrdered(notes);
@@ -137,8 +152,16 @@ export function NotesEditor({ notes, checklist, labels = {}, preview = false }: 
   return (
     <div className="grid gap-4">
       <PageHeader
-        title="Key notes"
-        sub="Equipment, how the split and sets work, and your checklists."
+        title={editing ? "" : pageText.notes_title?.trim() || DEFAULT_TITLE}
+        eyebrow={
+          editing ? (
+            <div className="grid w-[min(560px,calc(100vw-9rem))] gap-2 text-ink">
+              <HeaderField k="notes_title" label="Page title" initial={pageText.notes_title ?? ""} placeholder={DEFAULT_TITLE} big preview={preview} />
+              <HeaderField k="notes_sub" label="Line under the title" initial={pageText.notes_sub ?? DEFAULT_SUB} placeholder="Line under the title (empty hides it)" preview={preview} />
+            </div>
+          ) : undefined
+        }
+        sub={editing ? undefined : (pageText.notes_sub ?? DEFAULT_SUB) || undefined}
         action={
           <button type="button" onClick={() => setEditing((e) => !e)} disabled={preview} className={buttonClass(editing ? "primary" : "ghost")}>
             {editing ? "Done" : "Edit"}
@@ -146,8 +169,14 @@ export function NotesEditor({ notes, checklist, labels = {}, preview = false }: 
         }
       />
 
+      <div className="grid gap-4 lg:grid-cols-3">
+        {KINDS.map((k) => (
+          <ChecklistCard key={k} kind={k} editing={editing} labels={labels} preview={preview} items={checklist.filter((c) => c.kind === k).sort((a, b) => a.position - b.position)} />
+        ))}
+      </div>
+
       {editing ? (
-        <Card title="Sections">
+        <Card title="Notes">
           <Sortable
             items={order}
             keyOf={(n) => n.id}
@@ -190,15 +219,8 @@ export function NotesEditor({ notes, checklist, labels = {}, preview = false }: 
             </Card>
           ))}
         </div>
-      ) : (
-        <Empty title="No key notes yet">Tap Edit to add a section.</Empty>
-      )}
+      ) : null}
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        {KINDS.map((k) => (
-          <ChecklistCard key={k} kind={k} editing={editing} labels={labels} preview={preview} items={checklist.filter((c) => c.kind === k).sort((a, b) => a.position - b.position)} />
-        ))}
-      </div>
     </div>
   );
 }

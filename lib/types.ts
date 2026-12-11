@@ -7,6 +7,17 @@ const KIND_TAB: Record<ChecklistKind, string> = { pre: "Pre-lift", post: "Post-l
 const tickKey = (s: string) => s.trim().toLowerCase();
 export const hasTick = (done: string[], body: string) => done.some((d) => tickKey(d) === tickKey(body));
 export const toggleTick = (done: string[], body: string) => (hasTick(done, body) ? done.filter((d) => tickKey(d) !== tickKey(body)) : [...done, body]);
+export type PageText = Partial<Record<"notes_title" | "notes_sub", string>>;
+export const PAGE_TEXT_KEYS = ["notes_title", "notes_sub"] as const;
+export function parsePageText(raw: unknown): PageText {
+  const out: PageText = {};
+  if (raw && typeof raw === "object")
+    for (const k of PAGE_TEXT_KEYS) {
+      const v = (raw as Record<string, unknown>)[k];
+      if (typeof v === "string") out[k] = v.trim().slice(0, 200);
+    }
+  return out;
+}
 export type ChecklistLabels = Partial<Record<ChecklistKind, string>>;
 /** A checklist's name: the user's own (Key notes) or the default. */
 export const kindLabel = (labels: ChecklistLabels | undefined, k: ChecklistKind) => labels?.[k]?.trim() || KIND_LABEL[k];
@@ -34,6 +45,8 @@ export interface LiftSettings {
   nav_order: string[];
   /** Checklist names (0008). Empty = default. */
   checklist_labels: ChecklistLabels;
+  /** Page header wording (0009), e.g. { notes_title, notes_sub }. A missing key = the default; "" hides a sub line. */
+  page_text: PageText;
 }
 
 /** One lift in the exercise list. Weight lives here so it carries across every day that uses it. */

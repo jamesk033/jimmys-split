@@ -13,7 +13,7 @@ const ITEMS = [
   { href: "/history", label: "History", icon: IconTrades },
   { href: "/calendar", label: "Calendar", icon: IconCalendar },
   { href: "/split", label: "Split", icon: IconSplit },
-  { href: "/notes", label: "Key notes", icon: IconNotes },
+  { href: "/notes", label: "Checklists", icon: IconNotes },
   { href: "/conditions", label: "Conditions", icon: IconEdge },
 ];
 const navId = (href: string) => (href === "/" ? "home" : href.slice(1));

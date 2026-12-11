@@ -20,7 +20,7 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
     shortcuts: [
       { name: "Workout", short_name: "Workout", url: "/workout", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
-      { name: "Key notes", short_name: "Notes", url: "/notes", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+      { name: "Checklists", short_name: "Checklists", url: "/notes", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
     ],
   };
 }

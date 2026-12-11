@@ -8,7 +8,7 @@ import { setsFromDay } from "@/lib/lift";
 import { todayIn } from "@/lib/time";
 import { dayKey, twinsOf, unifyTwins } from "@/lib/twins";
 import { fromUnit } from "@/lib/units";
-import { parseLabels } from "@/lib/types";
+import { PAGE_TEXT_KEYS, parseLabels, parsePageText } from "@/lib/types";
 
 export type ActionResult = { ok: true; id?: string } | { ok: false; error: string };
 
@@ -17,6 +17,18 @@ const lb = z.number().finite().min(0).max(5000).nullable();
 const fail = (e: { message: string } | null | undefined, fallback = "Couldn't save. Try again."): ActionResult => (e ? { ok: false, error: e.message || fallback } : { ok: true });
 
 // ---------- settings ----------
+
+/** A page header's wording (title or the line under it). */
+export async function savePageText(key: string, value: string): Promise<ActionResult> {
+  if (!(PAGE_TEXT_KEYS as readonly string[]).includes(key) || typeof value !== "string") return { ok: false, error: "Unknown text." };
+  const ctx = await getContext();
+  if (ctx.guest) return { ok: false, error: "Make a free account to edit." };
+  const next = parsePageText({ ...ctx.settings.page_text, [key]: value });
+  const { error } = await ctx.supabase.from("lift_settings").update({ page_text: next }).eq("user_id", ctx.userId);
+  if (error?.message.includes("page_text")) return { ok: false, error: "Run the latest SQL step (0009) first." };
+  revalidatePath("/notes");
+  return fail(error);
+}
 
 /** A checklist's name on Key notes, the workout and Conditions. Empty = back to the default. */
 export async function saveChecklistLabel(kind: string, label: string): Promise<ActionResult> {

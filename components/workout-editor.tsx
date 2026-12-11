@@ -157,7 +157,7 @@ export function WorkoutEditor({
   preview?: boolean;
   /** Your order for the tabs (saved in Settings data); empty = Pre-lift, Workout, Post-lift, Refuel. */
   tabOrder?: string[];
-  /** Checklist names from Key notes. */
+  /** Checklist names from the Checklists page. */
   labels?: ChecklistLabels;
   /** Finished workouts: username for the picture, and whether the Discord channel is set up. */
   share?: { handle: string; discord: boolean };
@@ -362,7 +362,7 @@ export function WorkoutEditor({
 
       {tab === "pre" && (
         <Card title={kindLabel(labels, "pre")}>
-          <Checklist items={preItems} done={pre} onToggle={(b) => toggle(pre, setPre, b)} empty="Add your pre-lift checklist in Key notes" />
+          <Checklist items={preItems} done={pre} onToggle={(b) => toggle(pre, setPre, b)} empty="Add your pre-lift checklist in Checklists" />
         </Card>
       )}
 
@@ -486,7 +486,7 @@ export function WorkoutEditor({
       {tab === "post" && (
         <>
           <Card title={kindLabel(labels, "post")}>
-            <Checklist items={postItems} done={post} onToggle={(b) => toggle(post, setPost, b)} empty="Add your post-lift checklist in Key notes" />
+            <Checklist items={postItems} done={post} onToggle={(b) => toggle(post, setPost, b)} empty="Add your post-lift checklist in Checklists" />
           </Card>
           <Card title="After the workout">
             <div className="grid gap-4 sm:grid-cols-[12rem_1fr]">
@@ -511,7 +511,7 @@ export function WorkoutEditor({
 
       {tab === "refuel" && (
         <Card title={kindLabel(labels, "refuel")}>
-          <Checklist items={refuelItems} done={refuel} onToggle={(b) => toggle(refuel, setRefuel, b)} empty="Add your refueling list in Key notes" />
+          <Checklist items={refuelItems} done={refuel} onToggle={(b) => toggle(refuel, setRefuel, b)} empty="Add your refueling list in Checklists" />
         </Card>
       )}
 
