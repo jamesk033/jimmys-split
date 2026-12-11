@@ -2,7 +2,7 @@
 import { titleCase } from "@/lib/title-case";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { logRestDay, startWorkout } from "@/app/actions/lift";
 import type { Exercise, Units, WorkoutDay } from "@/lib/types";
 import { fmtWeight } from "@/lib/units";
@@ -14,6 +14,7 @@ export function StartWorkout({
   exercises,
   units,
   restToday,
+  auto = false,
   preview = false,
 }: {
   next: WorkoutDay | null;
@@ -21,6 +22,8 @@ export function StartWorkout({
   exercises: Exercise[];
   units: Units;
   restToday: boolean;
+  /** Tapped the dumbbell: start the next day at once and open the stopwatch. */
+  auto?: boolean;
   preview?: boolean;
 }) {
   const router = useRouter();
@@ -30,6 +33,18 @@ export function StartWorkout({
   const byId = new Map(exercises.map((e) => [e.id, e]));
   const day = days.find((d) => d.id === dayId);
   const list = (day?.exerciseIds ?? []).map((id) => byId.get(id)).filter((e): e is Exercise => !!e);
+  const fired = useRef(false);
+  const autoOn = auto && !preview && !!next && days.length > 0;
+  useEffect(() => {
+    if (!autoOn || fired.current || !next) return;
+    fired.current = true;
+    start(async () => {
+      const res = await startWorkout(next.id);
+      if (!res.ok) return setErr(res.error ?? "Couldn't start. Try again.");
+      router.replace("/workout?timer=1");
+      router.refresh();
+    });
+  }, [autoOn, next, router]);
 
   if (!next || !days.length)
     return (
@@ -38,6 +53,16 @@ export function StartWorkout({
           Set up your split
         </Link>
       </Empty>
+    );
+
+  if (autoOn && !err)
+    return (
+      <div className="grid min-h-[40vh] place-items-center text-center">
+        <div>
+          <p className="text-[14px] text-muted">Starting</p>
+          <p className="mt-1 text-2xl font-bold">{titleCase(next.name)}…</p>
+        </div>
+      </div>
     );
 
   const run = (fn: () => Promise<{ ok: boolean; error?: string }>) =>

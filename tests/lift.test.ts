@@ -136,3 +136,17 @@ describe("rep ranges", () => {
     expect(shouldGoUp("7-10", 11)).toBe(true);
   });
 });
+
+describe("switch day mid-workout", () => {
+  it("keeps logged exercises first, then the new day's, without repeats", async () => {
+    const { switchDaySets } = await import("@/lib/lift");
+    const ex = (id: string, name: string) => ({ id, muscle: "", name, equipment: "", sets: 1, reps: "4-6", weight_lb: 100, note: "", alternative: "", position: 0 }) as never;
+    const exercises = [ex("a", "Press"), ex("b", "Row"), ex("c", "Squat")];
+    const row = (id: string, eid: string, name: string, position: number, reps: number | null) => ({ id, session_id: "s", exercise_id: eid, name, target_reps: "4-6", position, set_no: 1, weight_lb: 100, reps, done: reps !== null });
+    const cur = [row("1", "a", "Press", 0, 6), row("2", "b", "Row", 1, null)];
+    let n = 0;
+    const { sets, moved } = switchDaySets(cur, { id: "d2", name: "Lower", position: 1, exerciseIds: ["c", "a"] } as never, exercises, "s", () => `new${n++}`);
+    expect(sets.map((s) => [s.name, s.position, s.reps])).toEqual([["Press", 0, 6], ["Squat", 1, null]]);
+    expect([...moved]).toEqual([[0, 0]]);
+  });
+});

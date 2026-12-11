@@ -463,6 +463,18 @@ export async function startWorkout(dayId: string): Promise<ActionResult> {
   return { ok: true, id };
 }
 
+/** Switches the workout in progress to another day (its sets are swapped on the page and saved by saveWorkout). */
+export async function setWorkoutDay(sessionId: string, dayId: string): Promise<ActionResult> {
+  if (!uuid.safeParse(sessionId).success || !uuid.safeParse(dayId).success) return { ok: false, error: "Pick a day." };
+  const ctx = await getContext();
+  if (ctx.guest) return { ok: false, error: "Make a free account to log workouts." };
+  const day = (await getDays(ctx)).find((d) => d.id === dayId);
+  if (!day) return { ok: false, error: "That day isn't in your split anymore." };
+  const { error } = await ctx.supabase.from("lift_sessions").update({ day_id: day.id, day_name: day.name }).eq("id", sessionId).eq("status", "active");
+  revalidatePath("/", "layout");
+  return error ? fail(error) : { ok: true, id: sessionId };
+}
+
 /** Logs today as a rest day. The rotation doesn't move. */
 export async function logRestDay(): Promise<ActionResult> {
   const ctx = await getContext();

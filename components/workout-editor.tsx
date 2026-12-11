@@ -2,11 +2,11 @@
 import { titleCase } from "@/lib/title-case";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
-import { deleteWorkout, finishWorkout, saveExercise, saveTabOrder, saveWorkout } from "@/app/actions/lift";
-import { WARMUPS, groupSets, isDone, setsDone, shouldGoUp, volume, warmupWeight, type Best } from "@/lib/lift";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { deleteWorkout, finishWorkout, saveExercise, saveTabOrder, saveWorkout, setWorkoutDay } from "@/app/actions/lift";
+import { WARMUPS, groupSets, switchDaySets, isDone, setsDone, shouldGoUp, volume, warmupWeight, type Best } from "@/lib/lift";
 import { longDate } from "@/lib/time";
-import { hasTick, kindLabel, kindTab, toggleTick, type ChecklistLabels, type LiftImage, type Warmup, type ChecklistItem, type ChecklistKind, type Exercise, type SessionWithSets, type SetRow, type Units } from "@/lib/types";
+import { hasTick, kindLabel, kindTab, toggleTick, type ChecklistLabels, type LiftImage, type Warmup, type ChecklistItem, type ChecklistKind, type Exercise, type SessionWithSets, type SetRow, type Units, type WorkoutDay } from "@/lib/types";
 import { fmtBig, fmtWeight, fromUnit, stepFor, toUnit } from "@/lib/units";
 import { IconCheck, IconPlus, IconTrophy, IconX } from "./icons";
 import { ConfirmDelete } from "./confirm-delete";
@@ -138,6 +138,8 @@ export function WorkoutEditor({
   preview = false,
   tabOrder = [],
   labels = {},
+  openTimer = false,
+  days = [],
   share,
   images = [],
   userId,
@@ -156,6 +158,10 @@ export function WorkoutEditor({
   tabOrder?: string[];
   /** Checklist names from the Checklists page. */
   labels?: ChecklistLabels;
+  /** Just started from the dumbbell: pop the stopwatch open so the workout timer is one tap away. */
+  openTimer?: boolean;
+  /** The split's days, to switch the workout in progress to another one. */
+  days?: WorkoutDay[];
   /** Finished workouts: username for the picture, and whether the Discord channel is set up. */
   share?: { handle: string; discord: boolean };
   /** This workout's photos; the first goes on the share picture. */
@@ -166,6 +172,9 @@ export function WorkoutEditor({
   const router = useRouter();
   const live = session.status === "active";
   const [sets, setSets] = useState<SetRow[]>(session.sets);
+  const [dayId, setDayId] = useState(session.day_id);
+  const [dayName, setDayName] = useState(session.day_name);
+  const dayRow = useRef<HTMLDivElement>(null);
   const [pre, setPre] = useState(session.pre_done);
   const [post, setPost] = useState(session.post_done);
   const [refuel, setRefuel] = useState(session.refuel_done);
@@ -254,6 +263,31 @@ export function WorkoutEditor({
 
   const nextWeight = (exId: string) => (exId in next ? next[exId] : (splitById.get(exId)?.weight_lb ?? null));
 
+  // Keep the current day in view in the day row.
+  useEffect(() => {
+    const el = dayRow.current?.querySelector<HTMLElement>("[data-on]");
+    if (el && dayRow.current) dayRow.current.scrollLeft = el.offsetLeft - dayRow.current.offsetLeft - 16;
+  }, [dayId]);
+
+  /** Switch the workout in progress to another day: logged exercises stay, the new day's exercises follow. */
+  const switchDay = (d: WorkoutDay) => {
+    if (d.id === dayId || preview) return;
+    const { sets: nextSets, moved } = switchDaySets(sets, d, exList, session.id, newId);
+    setSets(nextSets);
+    setWarmups((w) => {
+      const out: Record<string, Warmup[]> = {};
+      for (const [from, to] of moved) if (w[String(from)]) out[String(to)] = w[String(from)];
+      return out;
+    });
+    setSwapped({});
+    setEditing(null);
+    setDayId(d.id);
+    setDayName(d.name);
+    void setWorkoutDay(session.id, d.id).then((res) => {
+      if (!res.ok) setMsg(res.error);
+    });
+  };
+
   const warmupOf = (pos: number, i: number): Warmup => warmups[String(pos)]?.[i] ?? { weight_lb: null, reps: null };
   const patchWarmup = (pos: number, i: number, patch: Partial<Warmup>) =>
     setWarmups((w) => {
@@ -311,13 +345,37 @@ export function WorkoutEditor({
 
   return (
     <div className="grid gap-4">
-      {live && <StopwatchPanel sessionId={session.id} />}
+      {live && <StopwatchPanel sessionId={session.id} autoOpen={openTimer} />}
       <PageHeader
         eyebrow={live ? "Workout in progress" : longDate(date)}
-        title={titleCase(session.day_name || "Workout")}
+        title={titleCase(dayName || "Workout")}
         sub={`${doneCount} of ${sets.length} sets done · ${fmtBig(volume(sets), units)} moved`}
         action={!preview && <SaveBadge state={save.state} error={save.error} />}
       />
+
+      {live && days.length > 1 && (
+        <div ref={dayRow} role="radiogroup" aria-label="Which workout" className="-mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto scroll-px-4 px-4 pb-1 lg:mx-0 lg:scroll-px-0 lg:px-0">
+          {days.map((d, i) => {
+            const on = d.id === dayId;
+            return (
+              <button
+                key={d.id}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                data-on={on || undefined}
+                disabled={preview}
+                onClick={() => switchDay(d)}
+                className={cx("grid w-36 shrink-0 snap-start gap-0.5 rounded-xl border p-3 text-left", on ? "border-accent bg-accent/15" : "border-line bg-panel hover:border-accent/50")}
+              >
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-muted">Day {i + 1}</span>
+                <span className={cx("truncate text-[15px] font-semibold", on && "text-accent")}>{titleCase(d.name)}</span>
+                <span className="text-[12px] text-muted">{d.exerciseIds.length} {d.exerciseIds.length === 1 ? "exercise" : "exercises"}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {justFinished && (
         <Card className="border-win/40 bg-win/5">

@@ -217,3 +217,29 @@ export function warmupWeight(workLb: number | null | undefined, pct: number): nu
   if (workLb === null || workLb === undefined || !Number.isFinite(workLb) || workLb <= 0) return null;
   return Math.round(workLb * pct * 1000) / 1000;
 }
+
+/**
+ * Switch a workout in progress to another day of the split. Exercises with any logged set stay (first, in their
+ * order); the new day's exercises follow, skipping ones already kept. `moved` maps old positions to new ones so
+ * warmups can follow their exercise.
+ */
+export function switchDaySets(current: SetRow[], day: WorkoutDay, exercises: Exercise[], sessionId: string, makeId: () => string): { sets: SetRow[]; moved: Map<number, number> } {
+  const kept = groupSets(current).filter((g) => g.sets.some(isDone));
+  const moved = new Map<number, number>();
+  const out: SetRow[] = [];
+  const seen = new Set<string>();
+  kept.forEach((g, i) => {
+    moved.set(g.position, i);
+    seen.add(g.exerciseId ?? `n:${g.name.trim().toLowerCase()}`);
+    seen.add(`n:${g.name.trim().toLowerCase()}`);
+    for (const s of g.sets) out.push({ ...s, position: i });
+  });
+  let pos = kept.length;
+  const fresh = setsFromDay(day, exercises, sessionId, makeId);
+  for (const g of groupSets(fresh)) {
+    if (seen.has(g.exerciseId ?? "") || seen.has(`n:${g.name.trim().toLowerCase()}`)) continue;
+    for (const s of g.sets) out.push({ ...s, position: pos });
+    pos++;
+  }
+  return { sets: out, moved };
+}

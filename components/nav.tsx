@@ -89,13 +89,15 @@ export function Nav({ email, live = false, order = [], canEdit = false }: { emai
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [path]);
   const cta = live ? "Resume workout" : "Workout";
+  // No workout going: the dumbbell starts the next day in the rotation right away (owner asked, Dec 2026).
+  const workoutHref = live ? "/workout" : "/workout?go=1";
   return (
     <>
       <aside data-guest-ok className="fixed inset-y-0 left-0 z-30 hidden w-56 flex-col gap-5 overflow-y-auto border-r border-line bg-panel/80 px-3 py-5 backdrop-blur lg:flex">
         <div className="px-2">
           <Brand />
         </div>
-        <Link href="/workout" className={cx("mx-1 flex min-h-11 items-center justify-center gap-2 rounded-lg font-semibold", active(path, "/workout") ? "bg-accent/20 text-accent ring-1 ring-accent" : "bg-accent text-accent-ink")}>
+        <Link href={workoutHref} prefetch={false} className={cx("mx-1 flex min-h-11 items-center justify-center gap-2 rounded-lg font-semibold", active(path, "/workout") ? "bg-accent/20 text-accent ring-1 ring-accent" : "bg-accent text-accent-ink")}>
           <IconDumbbell /> {cta}
         </Link>
         <SortableLinks path={path} order={order} canEdit={canEdit} />
@@ -125,7 +127,7 @@ export function Nav({ email, live = false, order = [], canEdit = false }: { emai
           ] as const
         ).map(([href, label, Icon]) =>
           href === "/workout" ? (
-            <Link key={href} href={href} aria-label={label} className="grid place-items-center">
+            <Link key={href} href={workoutHref} prefetch={false} aria-label={label} className="grid place-items-center">
               <span className={cx("grid h-11 w-11 place-items-center rounded-2xl", live ? "bg-win text-black shadow-[0_0_24px_rgba(62,226,122,0.35)]" : "bg-accent text-accent-ink shadow-[0_0_24px_rgba(167,139,250,0.35)]")}>
                 <Icon />
               </span>

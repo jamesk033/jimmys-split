@@ -31,7 +31,7 @@ const LABELS = { work: "Workout duration", rest: "Rest duration" } as const;
  * on top of other apps (Edge/Chrome on a computer). Times are kept per workout in this browser; Finish workout saves
  * the Workout duration to the log.
  */
-export function StopwatchPanel({ sessionId }: { sessionId: string }) {
+export function StopwatchPanel({ sessionId, autoOpen = false }: { sessionId: string; autoOpen?: boolean }) {
   const [open, setOpen] = useState(false);
   const [min, setMin] = useState(false);
   const [box, setBox] = useState<Box | null>(null);
@@ -42,7 +42,22 @@ export function StopwatchPanel({ sessionId }: { sessionId: string }) {
   const pipRef = useRef<Window | null>(null);
 
   useEffect(() => {
-    setW(loadWatches(sessionId));
+    const saved = loadWatches(sessionId);
+    setW(saved);
+    // Started from the dumbbell: open the panel so Workout duration is one tap away, then drop ?timer=1.
+    if (autoOpen) {
+      if (saved.work.since === null && saved.work.acc === 0) {
+        setOpen(true);
+        setMin(false);
+      }
+      try {
+        const u = new URL(window.location.href);
+        u.searchParams.delete("timer");
+        window.history.replaceState(window.history.state, "", u.pathname + u.search + u.hash);
+      } catch {
+        /* ignore */
+      }
+    }
     try {
       setBox(clamp((JSON.parse(localStorage.getItem(BOX_KEY) ?? "null") as Box | null) ?? DEFAULT_BOX()));
     } catch {
@@ -51,7 +66,7 @@ export function StopwatchPanel({ sessionId }: { sessionId: string }) {
     const onResize = () => setBox((b) => (b ? clamp(b) : b));
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
-  }, [sessionId]);
+  }, [sessionId, autoOpen]);
 
   const running = w.work.since !== null || w.rest.since !== null;
   useEffect(() => {
