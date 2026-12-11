@@ -27,7 +27,12 @@ export function firstReps(target: string): number | null {
   return n > 0 && n <= 200 ? n : null;
 }
 
-/** Last number in a rep target: "4-8" -> 8. */
+/** Rep range for a new exercise (owner's checklist, Dec 2026): 4-6, forearms 7-10. */
+export function defaultReps(muscle = "", name = ""): string {
+  return /forearm|wrist/i.test(`${muscle} ${name}`) ? "7-10" : "4-6";
+}
+
+/** Last number in a rep target: "4-6" -> 6. */
 export function topReps(target: string): number | null {
   const all = target.match(/\d+/g);
   if (!all) return null;

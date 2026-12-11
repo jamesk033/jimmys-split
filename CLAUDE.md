@@ -30,7 +30,7 @@ Lifting log (PWA) built by ICT_Jimmy (GitHub jamesk033). Sister site of Jimmy's 
 - Checklist names are editable per user on the Checklists page (Edit, the card title; `lift_settings.checklist_labels` 0008, `saveChecklistLabel`, `kindLabel`/`kindTab` in lib/types.ts); used on Key notes, workout tabs and cards, and Conditions. Empty = default name.
 - Checklist ticks match regardless of capitals (`hasTick`/`toggleTick`), so Title Case edits keep old ticks.
 - Every delete uses `ConfirmDelete` (components/confirm-delete.tsx, same as Jimmy's Journal): tap once to arm, again to delete. No browser confirm popups.
-- Rep ranges: 4-8 default, 4-6 hack squat and RDL, 6-10 forearms. Beat the top of the range (9, 7, 11) and the workout shows "Go up next time" (`shouldGoUp`).
+- Rep ranges (from the checklist, Dec 2026): 4-6 for everything, 7-10 for forearms (`defaultReps` in lib/lift.ts for new exercises; the admin exercise list was updated in the DB). Beat the top of the range (7, 11) and the workout shows "Go up next time" (`shouldGoUp`).
 - Weights stored in pounds (`*_lb` columns), shown in the user's unit (lib/units.ts). Units are picked right after sign-up (layout gate) and in Settings.
 - One workout in progress at a time (unique index).
 - Workout screen tabs: Pre-lift / Workout / Post-lift / Refuel. Autosaves everything. Each exercise has a "Next time" weight with +/- (5 lb or 2.5 kg) that writes to the exercise list.

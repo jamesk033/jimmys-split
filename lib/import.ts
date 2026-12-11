@@ -1,3 +1,4 @@
+import { defaultReps } from "./lift";
 /**
  * Paste-in split import. Each day is a block: the day name on the first line,
  * then one exercise per line. Blank lines separate days.
@@ -86,7 +87,7 @@ export function splitToText(days: { name: string; exerciseIds: string[] }[], exe
             const main = [e.muscle, e.name, e.equipment].filter(Boolean).join(" - ");
             const w = e.weight === null ? "-" : String(e.weight);
             const line = e.muscle ? main : e.equipment ? `_ - ${e.name} - ${e.equipment}` : e.name;
-            return `${line} | ${w} | ${e.reps || "4-8"}`;
+            return `${line} | ${w} | ${e.reps || defaultReps(e.muscle, e.name)}`;
           }),
       ].join("\n"),
     )

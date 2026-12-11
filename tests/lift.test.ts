@@ -124,3 +124,15 @@ describe("warmups", () => {
     expect(warmupWeight(0, 0.9)).toBeNull();
   });
 });
+
+describe("rep ranges", () => {
+  it("new exercises: 4-6, forearms 7-10; hitting top + 1 means go up", async () => {
+    const { defaultReps, shouldGoUp } = await import("@/lib/lift");
+    expect(defaultReps("Quad", "Hack squat")).toBe("4-6");
+    expect(defaultReps("Forearm Flexors", "Db wrist curl")).toBe("7-10");
+    expect(defaultReps("", "Wrist roller")).toBe("7-10");
+    expect(shouldGoUp("4-6", 7)).toBe(true);
+    expect(shouldGoUp("4-6", 6)).toBe(false);
+    expect(shouldGoUp("7-10", 11)).toBe(true);
+  });
+});

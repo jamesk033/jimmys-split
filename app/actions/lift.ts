@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getContext, getDays, getExercises, seedFromTemplate } from "@/lib/data";
 import { parseSplit } from "@/lib/import";
-import { setsFromDay } from "@/lib/lift";
+import { defaultReps, setsFromDay } from "@/lib/lift";
 import { todayIn } from "@/lib/time";
 import { dayKey, twinsOf, unifyTwins } from "@/lib/twins";
 import { fromUnit } from "@/lib/units";
@@ -165,7 +165,7 @@ export async function importSplit(text: string): Promise<ActionResult & { days?:
       let id = byName.get(key);
       if (!id) {
         id = randomUUID();
-        const { error } = await ctx.supabase.from("lift_exercises").insert({ id, user_id: ctx.userId, muscle: x.muscle, name: x.name, equipment: x.equipment, sets: 1, reps: x.reps ?? "4-8", weight_lb: x.weight !== null ? fromUnit(x.weight, ctx.settings.units ?? "lb") : null, position: nextPos++ });
+        const { error } = await ctx.supabase.from("lift_exercises").insert({ id, user_id: ctx.userId, muscle: x.muscle, name: x.name, equipment: x.equipment, sets: 1, reps: x.reps ?? defaultReps(x.muscle, x.name), weight_lb: x.weight !== null ? fromUnit(x.weight, ctx.settings.units ?? "lb") : null, position: nextPos++ });
         if (error) return fail(error);
         byName.set(key, id);
         created++;
@@ -212,7 +212,7 @@ export async function replaceSplit(text: string): Promise<ActionResult> {
     for (const x of d.exercises) {
       const key = x.name.toLowerCase();
       if (ids.has(key)) continue;
-      const row = { muscle: x.muscle, name: x.name, equipment: x.equipment, weight_lb: x.weight === null ? null : fromUnit(x.weight, units), reps: x.reps ?? "4-8" };
+      const row = { muscle: x.muscle, name: x.name, equipment: x.equipment, weight_lb: x.weight === null ? null : fromUnit(x.weight, units), reps: x.reps ?? defaultReps(x.muscle, x.name) };
       const found = byName.get(key);
       if (found) {
         const { error } = await ctx.supabase.from("lift_exercises").update(row).eq("id", found.id);
@@ -376,7 +376,7 @@ export async function addToDay(dayId: string, rawName: string): Promise<ActionRe
   if (!id) {
     id = randomUUID();
     const { data: last } = await ctx.supabase.from("lift_exercises").select("position").order("position", { ascending: false }).limit(1);
-    const { error } = await ctx.supabase.from("lift_exercises").insert({ id, user_id: ctx.userId, muscle: "", name: name[0].toUpperCase() + name.slice(1), equipment: "", sets: 1, reps: "4-8", position: (last?.[0]?.position ?? -1) + 1 });
+    const { error } = await ctx.supabase.from("lift_exercises").insert({ id, user_id: ctx.userId, muscle: "", name: name[0].toUpperCase() + name.slice(1), equipment: "", sets: 1, reps: defaultReps("", name), position: (last?.[0]?.position ?? -1) + 1 });
     if (error) return fail(error);
   }
   const { data: already } = await ctx.supabase.from("lift_day_exercises").select("id").eq("day_id", dayId).eq("exercise_id", id).limit(1);
