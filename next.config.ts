@@ -4,6 +4,10 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   experimental: { serverActions: { bodySizeLimit: "5mb" } },
+  // The Conditions page was removed (owner asked, Dec 2026).
+  async redirects() {
+    return [{ source: "/conditions", destination: "/", permanent: false }];
+  },
   async headers() {
     return [
       {

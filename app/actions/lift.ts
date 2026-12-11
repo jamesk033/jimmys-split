@@ -30,7 +30,7 @@ export async function savePageText(key: string, value: string): Promise<ActionRe
   return fail(error);
 }
 
-/** A checklist's name on Key notes, the workout and Conditions. Empty = back to the default. */
+/** A checklist's name on the Checklists page and the workout. Empty = back to the default. */
 export async function saveChecklistLabel(kind: string, label: string): Promise<ActionResult> {
   if (!["pre", "post", "refuel"].includes(kind) || typeof label !== "string") return { ok: false, error: "Unknown checklist." };
   const ctx = await getContext();

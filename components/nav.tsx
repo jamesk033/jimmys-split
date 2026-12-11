@@ -6,7 +6,7 @@ import { saveNavOrder } from "@/app/actions/lift";
 import { arrange } from "@/lib/arrange";
 import { Sortable, moveItem } from "./reorder";
 import { cx } from "./ui";
-import { IconCalendar, IconDashboard, IconDumbbell, IconEdge, IconHelp, IconMore, IconNotes, IconSettings, IconSplit, IconTrades, IconX } from "./icons";
+import { IconCalendar, IconDashboard, IconDumbbell, IconHelp, IconMore, IconNotes, IconSettings, IconSplit, IconTrades, IconX } from "./icons";
 
 const ITEMS = [
   { href: "/", label: "Home", icon: IconDashboard },
@@ -14,7 +14,6 @@ const ITEMS = [
   { href: "/calendar", label: "Calendar", icon: IconCalendar },
   { href: "/split", label: "Split", icon: IconSplit },
   { href: "/notes", label: "Checklists", icon: IconNotes },
-  { href: "/conditions", label: "Conditions", icon: IconEdge },
 ];
 const navId = (href: string) => (href === "/" ? "home" : href.slice(1));
 const ordered = (order: string[]) => arrange(ITEMS.map((i) => ({ ...i, id: navId(i.href) })), order);
