@@ -215,7 +215,7 @@ export function NotesEditor({ notes, checklist, labels = {}, pageText = {}, prev
         <div className="grid gap-4 lg:grid-cols-2">
           {order.map((n) => (
             <Card key={n.id} title={titleCase(n.title)}>
-              {n.body.trim() ? <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{n.body}</p> : <p className="text-[14px] text-muted">Empty. Tap Edit to fill it in.</p>}
+              {n.body.trim() ? <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{n.body}</p> : null}
             </Card>
           ))}
         </div>

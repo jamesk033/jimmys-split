@@ -221,7 +221,6 @@ export function Gallery({
                 )}
                 {compact && i === 0 && <span className="absolute right-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-[12px] text-white">Tap to open</span>}
               </button>
-              {compact && i === 0 && <p className="mt-1 text-[12px] text-muted">This one goes on your share picture.</p>}
               <Caption id={img.id} initial={img.caption} label={`Caption for image ${i + 1}`} />
             </figure>
           ))}

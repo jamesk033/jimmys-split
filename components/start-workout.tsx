@@ -75,7 +75,7 @@ export function StartWorkout({
 
   return (
     <div className="grid gap-4">
-      <PageHeader eyebrow={`Day ${days.findIndex((d) => d.id === next.id) + 1} of ${days.length} in the rotation`} title={`Next up: ${next.name}`} sub="Rest when needed. The rotation picks up where you left off." />
+      <PageHeader eyebrow={`Day ${days.findIndex((d) => d.id === next.id) + 1} of ${days.length} in the rotation`} title={`Next up: ${next.name}`} />
 
       <div>
         <Label htmlFor="day">Workout</Label>

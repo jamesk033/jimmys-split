@@ -81,7 +81,7 @@ function EditPanel({ g, ex, onSaved, onRename, onRemove, preview }: { g: Group; 
           </label>
         )}
       </div>
-      {ex && (save.state !== "idle" ? <SaveBadge state={save.state} error={save.error} /> : <p className="text-[12px] text-muted">Saves on its own to your exercise list, so every day that uses it updates.</p>)}
+      {ex && save.state !== "idle" && <SaveBadge state={save.state} error={save.error} />}
       <div className="flex flex-wrap gap-2">
         {!preview && (
           <ConfirmDelete label="Remove from this workout" confirmText="Remove?" onConfirm={onRemove} className="min-h-11 border border-loss/40 px-3">
@@ -431,7 +431,6 @@ export function WorkoutEditor({
 
       {reordering && (
         <div data-guest-ok className="rounded-2xl border border-accent/50 bg-panel p-3">
-          <p className="mb-2 text-[13px] text-muted">Drag the grip to put the tabs in your order. Saves on its own; tap ⇅ to close.</p>
           <Sortable
             items={order}
             keyOf={(k) => k}

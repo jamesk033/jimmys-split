@@ -56,20 +56,19 @@ export function ConditionsView({ data }: { data: LiftConditions }) {
             <div className="num text-[28px] font-bold">{pct(data.base)}</div>
             <div className="text-[13px] text-muted">of workouts set a PR ({data.prDays} of {data.total})</div>
           </div>
-          <p className="max-w-md text-[13px] text-muted">The line on each bar is that average. Green beats it by 10 points or more, red falls 10 short. Rows under {MIN_N} workouts are grey.</p>
         </div>
       </Card>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card title={<span className="text-win">Edges</span>} action={<span className="text-[12px] text-muted">More PRs with these</span>}>
+        <Card title={<span className="text-win">Edges</span>}>
           {data.edges.length ? <List rows={data.edges} base={data.base} /> : <p className="text-[14px] text-muted">Nothing stands out yet.</p>}
         </Card>
-        <Card title={<span className="text-loss">Leaks</span>} action={<span className="text-[12px] text-muted">Fewer PRs with these</span>}>
+        <Card title={<span className="text-loss">Leaks</span>}>
           {data.leaks.length ? <List rows={data.leaks} base={data.base} /> : <p className="text-[14px] text-muted">Nothing stands out yet.</p>}
         </Card>
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         {data.groups.map((g: CondGroup) => (
-          <Card key={g.title} title={<span className="text-accent">{g.title}</span>} action={g.note ? <span className="text-[12px] text-muted">{g.note}</span> : undefined}>
+          <Card key={g.title} title={<span className="text-accent">{g.title}</span>} >
             <List rows={g.rows} base={data.base} />
           </Card>
         ))}

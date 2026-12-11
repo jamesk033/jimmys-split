@@ -23,7 +23,6 @@ export function UnitsPicker({ current, first = false }: { current: Units | null;
       {first && (
         <>
           <h2 className="text-[22px] font-bold">Pounds or kilos?</h2>
-          <p className="mb-4 mt-1 text-[15px] text-muted">Every weight on the site shows in this. You can switch any time in Settings and nothing gets lost.</p>
         </>
       )}
       <div role="radiogroup" aria-label="Units" className="grid max-w-sm grid-cols-2 gap-2">
@@ -61,7 +60,6 @@ export function UsernameForm({ current = "", first = false }: { current?: string
       {first && (
         <>
           <h2 className="text-[22px] font-bold">Pick your username</h2>
-          <p className="mb-4 mt-1 text-[15px] text-muted">The same one is used on Jimmy&apos;s Journal. You still sign in with your email.</p>
         </>
       )}
       <form
@@ -168,7 +166,6 @@ export function SplitChoice() {
   return (
     <Card>
       <h2 className="text-[22px] font-bold">How do you want to start?</h2>
-      <p className="mb-4 mt-1 text-[15px] text-muted">You can change everything later, and start over from Settings any time.</p>
       <div className="grid gap-3 sm:grid-cols-2">
         {CHOICES.map(([k, title, body]) => (
           <button
@@ -246,7 +243,7 @@ export function DiscordForm({ current }: { current: string }) {
   return (
     <Card title="Discord channel (site owner)">
       <p className="mb-3 text-[14px] text-muted">
-        Paste a channel&apos;s webhook link (Discord: channel settings, Integrations, Webhooks, New Webhook, Copy Webhook URL). Everyone&apos;s Post to Discord goes there. Leave it empty to turn posting off.
+        Webhook link. Empty turns posting off.
       </p>
       <form
         className="flex max-w-xl gap-2"

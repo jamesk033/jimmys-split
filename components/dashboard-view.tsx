@@ -87,7 +87,6 @@ export function DashboardView({
           ) : (
             <Empty title="No lifts yet" />
           )}
-          {bests.length > 0 && <p className="mt-2 text-[12px] text-muted">Best set and estimated one-rep max (sets of 12 or fewer).</p>}
         </Card>
       </div>
 

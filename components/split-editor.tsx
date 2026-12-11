@@ -154,7 +154,7 @@ function DayCard({ day, index, grip, exercises, units, onDeleted, preview, twins
         </ConfirmDelete>
       </div>
       {nameSave.state !== "idle" && nameSave.state !== "saved" && <SaveBadge state={nameSave.state} error={nameSave.error} />}
-      {twins > 0 && <p className="px-1 text-[12px] text-muted">Linked: changes here copy to the other {twins} {titleCase(day.name)} {twins === 1 ? "day" : "days"}.</p>}
+      {twins > 0 && <span title={`Same as the other ${twins} ${titleCase(day.name)} days`} className="w-fit rounded-md bg-accent/15 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-accent">Linked</span>}
 
       {ids.length ? (
         <SortableList
@@ -242,7 +242,6 @@ function Rotation({ days, exercises, units, preview }: { days: WorkoutDay[]; exe
   useEffect(() => setOrder(days), [days]);
   return (
     <div className="grid gap-3">
-      <p className="text-[13px] text-muted">Runs left to right, then repeats. Swipe to see every day. Hold a grip to drag. Tap an exercise to edit it.</p>
       {order.length ? (
         <SortableList
           horizontal
@@ -307,13 +306,7 @@ function TextEditor({ days, exercises, units, preview, onDone }: { days: Workout
   const count = parsed.reduce((t, d) => t + d.exercises.length, 0);
   return (
     <Card title="Edit as text">
-      <ul className="mb-3 grid gap-1 text-[13px] text-muted">
-        <li>Day name on its own line, then one exercise per line. Blank line between days. Order here is the rotation order.</li>
-        <li>
-          Exercise lines: <span className="text-ink">Muscle - Exercise - Equipment | weight ({units}) | reps</span>. Use <span className="text-ink">-</span> for no weight.
-        </li>
-        <li>Notes and alternatives stay with each exercise as long as its name stays the same.</li>
-      </ul>
+      <p className="mb-3 font-mono text-[12px] text-muted">Day name · Muscle - Exercise - Equipment | {units} | reps</p>
       <Textarea aria-label="Your split as text" value={text} onChange={(e) => setText(e.target.value)} spellCheck={false} maxLength={30000} className="min-h-[60vh] font-mono text-[13px] leading-relaxed" />
       <p className="mt-2 text-[13px] text-muted">
         {parsed.length} {parsed.length === 1 ? "day" : "days"}, {count} exercises
@@ -368,15 +361,7 @@ function ImportCard({ units, startOpen, preview }: { units: Units; startOpen: bo
     <Card title="Paste in a split" action={<button type="button" onClick={() => setOpen((o) => !o)} className="text-[13px] text-accent">{open ? "Hide" : "Show"}</button>}>
       {open ? (
         <div className="grid gap-3">
-          <ul className="grid gap-1 text-[13px] text-muted">
-            <li>Day name on its own line, then one exercise per line. Leave a blank line between days.</li>
-            <li>
-              Exercise lines: <span className="text-ink">Muscle - Exercise - Equipment</span>. Only the exercise is required.
-            </li>
-            <li>
-              Optional weight ({units}) and rep range after a bar: <span className="text-ink">| 260 | 4-8</span>
-            </li>
-          </ul>
+          <p className="font-mono text-[12px] text-muted">Day name · Muscle - Exercise - Equipment | {units} | reps</p>
           <Textarea aria-label="Your split" value={text} onChange={(e) => setText(e.target.value)} placeholder={EXAMPLE} className="min-h-56 font-mono text-[14px]" maxLength={20000} />
           {text.trim() && (
             <p className="text-[13px] text-muted">
@@ -399,9 +384,7 @@ function ImportCard({ units, startOpen, preview }: { units: Units; startOpen: bo
           </Button>
           {msg && <p className={cx("text-[13px]", msg.ok ? "text-win" : "text-loss")}>{msg.text}</p>}
         </div>
-      ) : (
-        <p className="text-[14px] text-muted">Have your split written down somewhere? Paste the whole thing in at once.</p>
-      )}
+      ) : null}
     </Card>
   );
 }
@@ -451,7 +434,7 @@ function ExerciseFields({ ex, units, onDelete, deleteLabel, preview }: { ex: Exe
         <Input value={v.alternative} onChange={(e) => setV({ ...v, alternative: e.target.value })} maxLength={200} placeholder="If the machine is taken" />
       </label>
       <div className="flex items-center justify-between gap-2">
-        {save.state !== "idle" ? <SaveBadge state={save.state} error={save.error} /> : <span className="text-[12px] text-muted">Saves on its own. Updates every day that uses it.</span>}
+        {save.state !== "idle" ? <SaveBadge state={save.state} error={save.error} /> : <span />}
         {onDelete && !preview && (
           <ConfirmDelete label={deleteLabel ?? "Delete"} onConfirm={onDelete} className="min-h-11 border border-loss/40 px-3">
             {deleteLabel ?? "Delete"}
@@ -511,7 +494,6 @@ function ExerciseList({ exercises, days, units, preview }: { exercises: Exercise
               ))}
             </datalist>
             <div>
-              <p className="mb-1.5 text-[13px] text-muted">Tap a day to put it there</p>
               <div className="flex flex-wrap gap-1.5">
                 {days.map((d) => {
                   const already = hasIt(d) || added.includes(dayKey(d.name) + "|" + name.trim().toLowerCase());
@@ -549,7 +531,7 @@ function ExerciseList({ exercises, days, units, preview }: { exercises: Exercise
         )}
       </Card>
 
-      <Card title="Exercise list" action={<span className="text-[13px] text-muted">Every exercise in your split</span>}>
+      <Card title="Exercise list">
         {list.length ? (
           <ul className="grid min-w-0 gap-2">
             {list.map((e) => (
@@ -571,7 +553,6 @@ function ExerciseList({ exercises, days, units, preview }: { exercises: Exercise
         ) : (
           <Empty title="No exercises yet">Add one above.</Empty>
         )}
-        <p className="mt-3 text-[13px] text-muted">An exercise that&apos;s on no day is removed.</p>
         {err && <p className="mt-2 text-[13px] text-loss">{err}</p>}
       </Card>
     </div>
@@ -582,7 +563,7 @@ export function SplitEditor({ days, exercises, units, preview = false }: { days:
   const [tab, setTab] = useState<Tab>("days");
   return (
     <div className="grid gap-4">
-      <PageHeader title="The split" sub="Changes save on their own and show up in your next workout." />
+      <PageHeader title="The split" />
       <div data-guest-ok role="tablist" aria-label="Split" className="grid grid-cols-3 gap-1 rounded-xl border border-line bg-panel p-1">
         {(
           [

@@ -12,6 +12,7 @@ Lifting log (PWA) built by ICT_Jimmy (GitHub jamesk033). Sister site of Jimmy's 
 - Include direct links when asking him to open something.
 - Don't list problems unless asked; just say what to do.
 - No redundancy: never show the same control twice on a page.
+- Keep pages clean: no small helper/explainer lines under titles, cards or fields (owner removed them all, Dec 2026). Keep only errors, empty states and warnings before destructive steps.
 - Push everything live. Commit as jamesk033 / jameskester033@gmail.com.
 - Never fabricate testimonials or stats.
 

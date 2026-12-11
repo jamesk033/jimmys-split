@@ -11,7 +11,7 @@ export default async function ConditionsPage() {
   const [sessions, checklist] = await Promise.all([getSessions(ctx), getChecklist(ctx)]);
   return (
     <>
-      <PageHeader title="Conditions" sub="What shows up on your PR days compared with your flat days" />
+      <PageHeader title="Conditions" />
       <ConditionsView data={liftConditions(sessions, checklist, ctx.settings.checklist_labels)} />
     </>
   );
