@@ -200,3 +200,15 @@ export function unloggedDays(loggedDates: string[], today: string, maxBack = 90)
   for (let d = addDays(today, -1), n = 0; d >= first && n < maxBack; d = addDays(d, -1), n++) if (!have.has(d)) out.push(d);
   return out.reverse();
 }
+
+/** Warmup sets before each exercise's working set: 4 reps at 60%, then 2 reps at 90% of the working weight. */
+export const WARMUPS = [
+  { reps: 4, pct: 0.6 },
+  { reps: 2, pct: 0.9 },
+] as const;
+
+/** Recommended warmup weight in pounds, exact (no rounding beyond float noise). */
+export function warmupWeight(workLb: number | null | undefined, pct: number): number | null {
+  if (workLb === null || workLb === undefined || !Number.isFinite(workLb) || workLb <= 0) return null;
+  return Math.round(workLb * pct * 1000) / 1000;
+}

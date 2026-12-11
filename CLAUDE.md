@@ -34,6 +34,8 @@ Lifting log (PWA) built by ICT_Jimmy (GitHub jamesk033). Sister site of Jimmy's 
 - Weights stored in pounds (`*_lb` columns), shown in the user's unit (lib/units.ts). Units are picked right after sign-up (layout gate) and in Settings.
 - One workout in progress at a time (unique index).
 - Workout screen tabs: Pre-lift / Workout / Post-lift / Refuel. Autosaves everything. Each exercise has a "Next time" weight with +/- (5 lb or 2.5 kg) that writes to the exercise list.
+- Warmups (owner asked, Dec 2026): every exercise shows W1 (4 reps at 60%) and W2 (2 reps at 90%) above its working set(s) (`WARMUPS`, `warmupWeight` in lib/lift.ts, exact, from the first working set's weight, live as it's typed). Stored in `lift_sessions.warmups` (0010) by exercise position; weight null = used the recommended. Warmups never count toward sets, volume, PRs or share pictures. Extra exercises get 1 working set.
+- Alternative: "Use alt: X" button on each exercise card (today only; uses that exercise's weight if it's in your list), "Back to Y" undoes it. Not in the Edit panel (no duplicates).
 - Est. max = Epley, sets of 1 to 12 reps only. PR = beats every earlier workout; first time doing a lift isn't a PR.
 - Owner's own split, weights, checklists and notes are loaded by `0002_owner_split.sql`.
 - After sign-up: username, then lbs/kg, then choose (layout gate, `lift_settings.setup`): "Use Jimmy's split" copies the admin's (first `app_admins` row) days, exercise list, checklists and key notes via `lift_template()`, never weights; "Build my own" starts empty. Settings has "Start over" to switch (type RESET; workouts stay).

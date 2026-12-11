@@ -114,8 +114,24 @@ export interface Session {
   finished_at: string | null;
   /** Set when the workout picture went to the Discord channel (0005). */
   discord_posted_at?: string | null;
+  /** Warmup sets per exercise position (0010). weight_lb null = used the recommended weight. */
+  warmups?: Record<string, Warmup[]>;
   /** Public read-only link /l/<token>, null = off (0007). */
   share_token?: string | null;
+}
+
+export interface Warmup {
+  weight_lb: number | null;
+  reps: number | null;
+}
+export function parseWarmups(raw: unknown): Record<string, Warmup[]> {
+  const out: Record<string, Warmup[]> = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (!Array.isArray(v)) continue;
+    out[k] = v.slice(0, 2).map((w) => ({ weight_lb: num((w as Warmup)?.weight_lb), reps: num((w as Warmup)?.reps) }));
+  }
+  return out;
 }
 
 export interface SessionWithSets extends Session {
@@ -184,6 +200,7 @@ export function normalizeSession(r: Record<string, unknown>): Session {
     finished_at: r.finished_at ? String(r.finished_at) : null,
     discord_posted_at: r.discord_posted_at ? String(r.discord_posted_at) : null,
     share_token: r.share_token ? String(r.share_token) : null,
+    warmups: parseWarmups(r.warmups),
   };
 }
 

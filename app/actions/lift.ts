@@ -498,6 +498,8 @@ const workoutSchema = z.object({
   sets: z.array(setSchema).max(400),
   /** Weight to use next time, per exercise in the split. */
   next: z.record(uuid, lb),
+  /** Warmup sets per exercise position (0010). */
+  warmups: z.record(z.string().regex(/^\d{1,3}$/), z.array(z.object({ weight_lb: lb, reps: z.number().int().min(0).max(200).nullable() })).max(2)).optional(),
 });
 
 /** Autosave for the whole workout: checklists, sets (added, changed, removed) and next-time weights. */
@@ -508,7 +510,7 @@ export async function saveWorkout(raw: unknown): Promise<ActionResult> {
   const w = p.data;
   const { error } = await ctx.supabase
     .from("lift_sessions")
-    .update({ date: w.date, pre_done: w.pre_done, post_done: w.post_done, refuel_done: w.refuel_done, bodyweight_lb: w.bodyweight_lb, notes: w.notes })
+    .update({ date: w.date, pre_done: w.pre_done, post_done: w.post_done, refuel_done: w.refuel_done, bodyweight_lb: w.bodyweight_lb, notes: w.notes, ...(w.warmups ? { warmups: w.warmups } : {}) })
     .eq("id", w.id);
   if (error) return fail(error);
   const keep = w.sets.map((s) => s.id);

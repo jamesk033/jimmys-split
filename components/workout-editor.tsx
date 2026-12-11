@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { deleteWorkout, finishWorkout, saveExercise, saveTabOrder, saveWorkout } from "@/app/actions/lift";
-import { groupSets, isDone, setsDone, shouldGoUp, volume, type Best } from "@/lib/lift";
+import { WARMUPS, groupSets, isDone, setsDone, shouldGoUp, volume, warmupWeight, type Best } from "@/lib/lift";
 import { longDate } from "@/lib/time";
-import { hasTick, kindLabel, kindTab, toggleTick, type ChecklistLabels, type LiftImage, type ChecklistItem, type ChecklistKind, type Exercise, type SessionWithSets, type SetRow, type Units } from "@/lib/types";
+import { hasTick, kindLabel, kindTab, toggleTick, type ChecklistLabels, type LiftImage, type Warmup, type ChecklistItem, type ChecklistKind, type Exercise, type SessionWithSets, type SetRow, type Units } from "@/lib/types";
 import { fmtBig, fmtWeight, fromUnit, stepFor, toUnit } from "@/lib/units";
 import { IconCheck, IconPlus, IconTrophy, IconX } from "./icons";
 import { ConfirmDelete } from "./confirm-delete";
@@ -24,7 +24,7 @@ type Tab = "pre" | "workout" | "post" | "refuel";
 type Group = ReturnType<typeof groupSets>[number];
 
 /** Change an exercise mid-workout: details save to your exercise list; swap and remove only touch this workout. */
-function EditPanel({ g, ex, onSaved, onRename, onSwap, onRemove, preview }: { g: Group; ex?: Exercise; onSaved: (e: Exercise) => void; onRename: (name: string, target: string) => void; onSwap: (name: string) => void; onRemove: () => void; preview: boolean }) {
+function EditPanel({ g, ex, onSaved, onRename, onRemove, preview }: { g: Group; ex?: Exercise; onSaved: (e: Exercise) => void; onRename: (name: string, target: string) => void; onRemove: () => void; preview: boolean }) {
   const [v, setV] = useState({ name: ex?.name ?? g.name, muscle: ex?.muscle ?? "", equipment: ex?.equipment ?? "", reps: ex?.reps ?? g.target, note: ex?.note ?? "", alternative: ex?.alternative ?? "" });
   const name = v.name.trim() || g.name;
   // Saves to the exercise list on its own (exercises from the split only).
@@ -81,11 +81,6 @@ function EditPanel({ g, ex, onSaved, onRename, onSwap, onRemove, preview }: { g:
       </div>
       {ex && (save.state !== "idle" ? <SaveBadge state={save.state} error={save.error} /> : <p className="text-[12px] text-muted">Saves on its own to your exercise list, so every day that uses it updates.</p>)}
       <div className="flex flex-wrap gap-2">
-        {ex?.alternative && (
-          <Button variant="ghost" onClick={() => onSwap(ex.alternative)} disabled={preview}>
-            Swap to alternative today
-          </Button>
-        )}
         {!preview && (
           <ConfirmDelete label="Remove from this workout" confirmText="Remove?" onConfirm={onRemove} className="min-h-11 border border-loss/40 px-3">
             Remove from this workout
@@ -174,6 +169,9 @@ export function WorkoutEditor({
   const [refuel, setRefuel] = useState(session.refuel_done);
   const [bodyweight, setBodyweight] = useState<number | null>(session.bodyweight_lb);
   const [notes, setNotes] = useState(session.notes);
+  const [warmups, setWarmups] = useState<Record<string, Warmup[]>>(session.warmups ?? {});
+  /** Exercises switched to their alternative today: position -> what to switch back to. */
+  const [swapped, setSwapped] = useState<Record<number, { name: string; exercise_id: string | null; target: string; weights: (number | null)[] }>>({});
   const [date, setDate] = useState(session.date);
   /** Only weights you touch are sent, so an old workout never overwrites newer split weights. */
   const [next, setNext] = useState<Record<string, number | null>>({});
@@ -210,8 +208,8 @@ export function WorkoutEditor({
   };
 
   const payload = useMemo(
-    () => ({ id: session.id, date, pre_done: pre, post_done: post, refuel_done: refuel, bodyweight_lb: bodyweight, notes, sets, next }),
-    [session.id, date, pre, post, refuel, bodyweight, notes, sets, next],
+    () => ({ id: session.id, date, pre_done: pre, post_done: post, refuel_done: refuel, bodyweight_lb: bodyweight, notes, sets, next, warmups }),
+    [session.id, date, pre, post, refuel, bodyweight, notes, sets, next, warmups],
   );
   const save = useAutosave(payload, saveWorkout, { enabled: !preview });
 
@@ -249,10 +247,40 @@ export function WorkoutEditor({
     const name = raw.trim();
     if (!name) return;
     const pos = Math.max(-1, ...sets.map((s) => s.position)) + 1;
-    setSets((all) => [...all, ...[1, 2, 3].map((n) => ({ id: newId(), session_id: session.id, exercise_id: null, name, target_reps: "", position: pos, set_no: n, weight_lb: null, reps: null, done: false }))]);
+    setSets((all) => [...all, ...[1].map((n) => ({ id: newId(), session_id: session.id, exercise_id: null, name, target_reps: "", position: pos, set_no: n, weight_lb: null, reps: null, done: false }))]);
   };
 
   const nextWeight = (exId: string) => (exId in next ? next[exId] : (splitById.get(exId)?.weight_lb ?? null));
+
+  const warmupOf = (pos: number, i: number): Warmup => warmups[String(pos)]?.[i] ?? { weight_lb: null, reps: null };
+  const patchWarmup = (pos: number, i: number, patch: Partial<Warmup>) =>
+    setWarmups((w) => {
+      const list = [0, 1].map((j) => w[String(pos)]?.[j] ?? { weight_lb: null, reps: null });
+      list[i] = { ...list[i], ...patch };
+      return { ...w, [String(pos)]: list };
+    });
+
+  /** Today only: switch an exercise to its alternative (its own weight if it's in your list), or back. */
+  const switchToAlt = (g: Group, alt: string) => {
+    const altEx = exList.find((e) => e.name.trim().toLowerCase() === alt.trim().toLowerCase());
+    setSwapped((m) => ({ ...m, [g.position]: { name: g.name, exercise_id: g.exerciseId, target: g.target, weights: g.sets.map((s) => s.weight_lb) } }));
+    setSets((all) => all.map((s) => (inGroup(g, s) ? { ...s, name: titleCase(alt).slice(0, 120), exercise_id: altEx?.id ?? null, target_reps: altEx?.reps ?? s.target_reps, weight_lb: isDone(s) ? s.weight_lb : (altEx?.weight_lb ?? null) } : s)));
+    setWarmups((w) => ({ ...w, [String(g.position)]: [] }));
+  };
+  const switchBack = (g: Group) => {
+    const o = swapped[g.position];
+    if (!o) return;
+    setSets((all) => {
+      let i = 0;
+      return all.map((s) => (inGroup(g, s) ? { ...s, name: o.name, exercise_id: o.exercise_id, target_reps: o.target, weight_lb: isDone(s) ? s.weight_lb : (o.weights[i++] ?? o.weights[0] ?? null) } : s));
+    });
+    setSwapped((m) => {
+      const n = { ...m };
+      delete n[g.position];
+      return n;
+    });
+    setWarmups((w) => ({ ...w, [String(g.position)]: [] }));
+  };
 
   const finish = () =>
     start(async () => {
@@ -380,7 +408,7 @@ export function WorkoutEditor({
                     {ex?.muscle && <div className="text-[12px] font-semibold uppercase tracking-wide text-accent">{ex.muscle}</div>}
                     <h2 className="text-[17px] font-semibold">{titleCase(g.name)}</h2>
                     <div className="text-[13px] text-muted">
-                      {g.sets.length} {g.sets.length === 1 ? "set" : "sets"}
+                      2 warmups + {g.sets.length} working {g.sets.length === 1 ? "set" : "sets"}
                       {g.target ? ` x ${g.target}` : ""}
                     </div>
                     {ex?.equipment && (
@@ -391,7 +419,17 @@ export function WorkoutEditor({
                       </div>
                     )}
                     {ex?.note && <p className="mt-1.5 text-[13px] leading-snug text-ink/80">{ex.note}</p>}
-                    {ex?.alternative && <p className="mt-0.5 text-[12px] text-muted">Alt: {ex.alternative}</p>}
+                    {swapped[g.position] ? (
+                      <button type="button" onClick={() => switchBack(g)} className="mt-1.5 inline-flex min-h-9 items-center rounded-lg border border-accent/50 bg-accent/10 px-3 text-[13px] font-semibold text-accent">
+                        Back to {titleCase(swapped[g.position].name)}
+                      </button>
+                    ) : (
+                      ex?.alternative && (
+                        <button type="button" onClick={() => switchToAlt(g, ex.alternative)} className="mt-1.5 inline-flex min-h-9 items-center rounded-lg border border-line px-3 text-left text-[13px] text-muted hover:text-ink">
+                          Use alt: {titleCase(ex.alternative)}
+                        </button>
+                      )
+                    )}
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
                     {all && <Badge tone="win">Done</Badge>}
@@ -407,10 +445,6 @@ export function WorkoutEditor({
                     preview={preview}
                     onSaved={(e) => setExList((l) => l.map((x) => (x.id === e.id ? e : x)))}
                     onRename={(name, target) => setSets((all) => all.map((s) => (inGroup(g, s) ? { ...s, name, target_reps: target } : s)))}
-                    onSwap={(name) => {
-                      setSets((all) => all.map((s) => (inGroup(g, s) ? { ...s, name: name.slice(0, 120), exercise_id: null } : s)));
-                      setEditing(null);
-                    }}
                     onRemove={() => {
                       setSets((all) => all.filter((s) => !inGroup(g, s)));
                       setEditing(null);
@@ -425,6 +459,23 @@ export function WorkoutEditor({
                   <span />
                 </div>
                 <ul className="grid gap-2">
+                  {WARMUPS.map((w, i) => {
+                    const work = g.sets[0]?.weight_lb ?? null;
+                    const rec = warmupWeight(work, w.pct);
+                    const cur = warmupOf(g.position, i);
+                    const done = (cur.reps ?? 0) > 0;
+                    return (
+                      <li key={`w${i}`} className="grid grid-cols-[2.75rem_1fr_1fr_2.75rem] items-center gap-2">
+                        <span className={cx("grid h-11 w-11 place-items-center rounded-xl text-center leading-none", done ? "text-win" : "text-muted")} aria-label={`Warmup set ${i + 1}${done ? ", logged" : ""}`}>
+                          <span className="text-[13px] font-semibold">W{i + 1}</span>
+                          <span className="text-[10px]">{Math.round(w.pct * 100)}%</span>
+                        </span>
+                        <NumField label={`Warmup set ${i + 1} weight in ${units}`} value={toUnit(cur.weight_lb ?? rec, units)} onChange={(v) => patchWarmup(g.position, i, { weight_lb: v === null ? null : fromUnit(v, units) })} placeholder={rec === null ? "0" : String(toUnit(rec, units))} className={cx(cur.weight_lb === null && "text-ink/70", done && "border-win/30")} />
+                        <NumField label={`Warmup set ${i + 1} reps`} decimals={false} value={cur.reps} onChange={(v) => patchWarmup(g.position, i, { reps: v })} placeholder={String(w.reps)} className={cx(done && "border-win/30")} />
+                        <span className="text-center text-[11px] leading-tight text-muted">{w.reps} reps</span>
+                      </li>
+                    );
+                  })}
                   {g.sets.map((s) => {
                     const done = isDone(s);
                     return (

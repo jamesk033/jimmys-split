@@ -113,3 +113,14 @@ describe("auto rest days", () => {
     expect(unloggedDays([], "2026-11-05")).toEqual([]);
   });
 });
+
+describe("warmups", () => {
+  it("recommends 60% and 90% of the working weight, exactly", async () => {
+    const { WARMUPS, warmupWeight } = await import("@/lib/lift");
+    expect(WARMUPS.map((w) => [w.reps, w.pct])).toEqual([[4, 0.6], [2, 0.9]]);
+    expect(warmupWeight(335, 0.6)).toBe(201);
+    expect(warmupWeight(335, 0.9)).toBe(301.5);
+    expect(warmupWeight(null, 0.6)).toBeNull();
+    expect(warmupWeight(0, 0.9)).toBeNull();
+  });
+});

@@ -121,7 +121,7 @@ export function Nav({ email, live = false, order = [], canEdit = false }: { emai
             ["/history", "History", IconTrades],
             ["/workout", cta, IconDumbbell],
             ["/split", "Split", IconSplit],
-            ["/notes", "Notes", IconNotes],
+            ["/notes", "Checklists", IconNotes],
           ] as const
         ).map(([href, label, Icon]) =>
           href === "/workout" ? (
