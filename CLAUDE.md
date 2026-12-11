@@ -1,5 +1,7 @@
 # Jimmy's Split: handoff notes
 
+**Retired (Dec 2026): the lifting log now lives inside Jimmy's Journal under /lift (repo jamesk033/edge-ledger, see its CLAUDE.md). This repo only redirects every old link there (next.config.ts). Make lifting changes in edge-ledger.**
+
 Lifting log (PWA) built by ICT_Jimmy (GitHub jamesk033). Sister site of Jimmy's Journal and built the same way. Read this first in any new chat.
 
 ## Where things live

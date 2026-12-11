@@ -1,22 +1,20 @@
 import type { NextConfig } from "next";
 
+// Jimmy's Split now lives inside Jimmy's Journal under /lift (owner asked, Dec 2026). Every old link goes there.
+const J = "https://jimmys-journal.vercel.app";
+const LIFT_PAGES = "workout|split|history|notes|calendar|settings";
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
-  experimental: { serverActions: { bodySizeLimit: "5mb" } },
-  // The Conditions page was removed (owner asked, Dec 2026).
   async redirects() {
-    return [{ source: "/conditions", destination: "/", permanent: false }];
-  },
-  async headers() {
     return [
-      {
-        source: "/sw.js",
-        headers: [
-          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
-          { key: "Service-Worker-Allowed", value: "/" },
-        ],
-      },
+      { source: "/", destination: `${J}/lift`, permanent: false },
+      { source: `/:page(${LIFT_PAGES})`, destination: `${J}/lift/:page`, permanent: false },
+      { source: `/:page(${LIFT_PAGES})/:rest*`, destination: `${J}/lift/:page/:rest*`, permanent: false },
+      { source: "/l/:token", destination: `${J}/lift/l/:token`, permanent: false },
+      { source: "/conditions", destination: `${J}/lift`, permanent: false },
+      { source: "/:path*", destination: `${J}/:path*`, permanent: false },
     ];
   },
 };
