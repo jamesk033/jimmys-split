@@ -8,6 +8,7 @@ import { setsFromDay } from "@/lib/lift";
 import { todayIn } from "@/lib/time";
 import { dayKey, twinsOf, unifyTwins } from "@/lib/twins";
 import { fromUnit } from "@/lib/units";
+import { parseLabels } from "@/lib/types";
 
 export type ActionResult = { ok: true; id?: string } | { ok: false; error: string };
 
@@ -16,6 +17,18 @@ const lb = z.number().finite().min(0).max(5000).nullable();
 const fail = (e: { message: string } | null | undefined, fallback = "Couldn't save. Try again."): ActionResult => (e ? { ok: false, error: e.message || fallback } : { ok: true });
 
 // ---------- settings ----------
+
+/** A checklist's name on Key notes, the workout and Conditions. Empty = back to the default. */
+export async function saveChecklistLabel(kind: string, label: string): Promise<ActionResult> {
+  if (!["pre", "post", "refuel"].includes(kind) || typeof label !== "string") return { ok: false, error: "Unknown checklist." };
+  const ctx = await getContext();
+  if (ctx.guest) return { ok: false, error: "Make a free account to edit." };
+  const next = { ...ctx.settings.checklist_labels, [kind]: label.trim().slice(0, 60) };
+  const { error } = await ctx.supabase.from("lift_settings").update({ checklist_labels: parseLabels(next) }).eq("user_id", ctx.userId);
+  if (error?.message.includes("checklist_labels")) return { ok: false, error: "Run the latest SQL step (0008) first." };
+  revalidatePath("/", "layout");
+  return fail(error);
+}
 
 export async function setUnits(units: "lb" | "kg"): Promise<ActionResult> {
   if (units !== "lb" && units !== "kg") return { ok: false, error: "Pick lbs or kg." };

@@ -1,13 +1,14 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
-import { deleteChecklistItem, deleteNote, reorder, saveChecklistItem, saveNote } from "@/app/actions/lift";
-import { KIND_LABEL, type ChecklistItem, type ChecklistKind, type Note } from "@/lib/types";
+import { deleteChecklistItem, deleteNote, reorder, saveChecklistItem, saveChecklistLabel, saveNote } from "@/app/actions/lift";
+import { KIND_LABEL, kindLabel, type ChecklistItem, type ChecklistLabels, type ChecklistKind, type Note } from "@/lib/types";
 import { ConfirmDelete } from "./confirm-delete";
 import { titleCase } from "@/lib/title-case";
 import { IconTrash } from "./icons";
 import { Sortable, moveItem } from "./reorder";
 import { SaveBadge, useAutosave } from "./use-autosave";
+import { AddBox } from "./add-box";
 import { Button, Card, Empty, Input, PageHeader, Textarea, buttonClass } from "./ui";
 
 const KINDS: ChecklistKind[] = ["pre", "post", "refuel"];
@@ -32,13 +33,13 @@ function useOrdered<T extends { id: string }>(list: T[]) {
 }
 
 function NoteRow({ note, grip, onDelete }: { note: Note; grip: React.ReactNode; onDelete: () => void }) {
-  const [v, setV] = useState({ title: note.title, body: note.body });
+  const [v, setV] = useState({ title: titleCase(note.title), body: note.body });
   const save = useAutosave({ id: note.id, title: v.title.trim() || note.title, body: v.body }, saveNote);
   return (
     <div className="grid min-w-0 flex-1 gap-2">
       <div className="flex items-center gap-2">
         {grip}
-        <Input aria-label="Section title" value={v.title} onChange={(e) => setV({ ...v, title: e.target.value })} maxLength={80} className="font-semibold" />
+        <Input aria-label="Section title" value={v.title} onChange={(e) => setV({ ...v, title: e.target.value })} onBlur={() => setV((x) => ({ ...x, title: titleCase(x.title) }))} maxLength={80} className="font-semibold" />
         <Remove label={v.title} onDelete={onDelete} />
       </div>
       <Textarea aria-label={`${v.title} text`} value={v.body} onChange={(e) => setV({ ...v, body: e.target.value })} maxLength={5000} className="min-h-32" />
@@ -48,24 +49,35 @@ function NoteRow({ note, grip, onDelete }: { note: Note; grip: React.ReactNode; 
 }
 
 function ItemRow({ item, grip, onDelete }: { item: ChecklistItem; grip: React.ReactNode; onDelete: () => void }) {
-  const [body, setBody] = useState(item.body);
+  const [body, setBody] = useState(() => titleCase(item.body));
   const save = useAutosave({ id: item.id, kind: item.kind, body: body.trim() || item.body }, saveChecklistItem);
   return (
     <>
       {grip}
-      <Input aria-label="Checklist item" value={body} onChange={(e) => setBody(e.target.value)} maxLength={200} className={save.state === "error" ? "border-loss" : undefined} />
+      <Input aria-label="Checklist item" value={body} onChange={(e) => setBody(e.target.value)} onBlur={() => setBody((x) => titleCase(x))} maxLength={200} className={save.state === "error" ? "border-loss" : undefined} />
       <Remove label={body} onDelete={onDelete} />
     </>
   );
 }
 
-function ChecklistCard({ kind, items, editing }: { kind: ChecklistKind; items: ChecklistItem[]; editing: boolean }) {
+/** The checklist's name, edited in place while editing; saves on its own. Empty = the default name. */
+function LabelField({ kind, initial, preview }: { kind: ChecklistKind; initial: string; preview: boolean }) {
+  const [v, setV] = useState(() => titleCase(initial));
+  const save = useAutosave(v, (x) => saveChecklistLabel(kind, x), { enabled: !preview });
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      <Input aria-label="Checklist name" value={v} onChange={(e) => setV(e.target.value)} onBlur={() => setV((x) => titleCase(x))} maxLength={60} placeholder={titleCase(KIND_LABEL[kind])} className="min-w-0 font-semibold" />
+      {save.state !== "idle" && save.state !== "saved" && <SaveBadge state={save.state} error={save.error} />}
+    </span>
+  );
+}
+
+function ChecklistCard({ kind, items, editing, labels, preview }: { kind: ChecklistKind; items: ChecklistItem[]; editing: boolean; labels: ChecklistLabels; preview: boolean }) {
   const router = useRouter();
   const [order, setOrder, move] = useOrdered(items);
-  const [text, setText] = useState("");
-  const [pending, start] = useTransition();
+  const [, start] = useTransition();
   return (
-    <Card title={KIND_LABEL[kind]}>
+    <Card title={editing ? <LabelField kind={kind} initial={labels[kind] ?? ""} preview={preview} /> : titleCase(kindLabel(labels, kind))}>
       {editing ? (
         <>
           <Sortable
@@ -88,25 +100,17 @@ function ChecklistCard({ kind, items, editing }: { kind: ChecklistKind; items: C
               />
             )}
           />
-          <form
-            className="mt-3 flex gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!text.trim()) return;
-              start(async () => {
-                const res = await saveChecklistItem({ kind, body: text.trim() });
-                if (res.ok) {
-                  setText("");
-                  router.refresh();
-                }
-              });
-            }}
-          >
-            <Input aria-label={`New ${KIND_LABEL[kind]} item`} value={text} onChange={(e) => setText(e.target.value)} maxLength={200} placeholder="Add an item" />
-            <Button type="submit" variant="subtle" disabled={pending || !text.trim()}>
-              Add
-            </Button>
-          </form>
+          <div className="mt-3">
+            <AddBox
+              label={`New ${kindLabel(labels, kind)} item`}
+              placeholder="Add an item"
+              onAdd={async (t) => {
+                const res = await saveChecklistItem({ kind, body: t });
+                if (!res.ok) return false;
+                router.refresh();
+              }}
+            />
+          </div>
         </>
       ) : order.length ? (
         <ol className="grid gap-2">
@@ -124,7 +128,7 @@ function ChecklistCard({ kind, items, editing }: { kind: ChecklistKind; items: C
   );
 }
 
-export function NotesEditor({ notes, checklist, preview = false }: { notes: Note[]; checklist: ChecklistItem[]; preview?: boolean }) {
+export function NotesEditor({ notes, checklist, labels = {}, preview = false }: { notes: Note[]; checklist: ChecklistItem[]; labels?: ChecklistLabels; preview?: boolean }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [order, setOrder, move] = useOrdered(notes);
@@ -192,7 +196,7 @@ export function NotesEditor({ notes, checklist, preview = false }: { notes: Note
 
       <div className="grid gap-4 lg:grid-cols-3">
         {KINDS.map((k) => (
-          <ChecklistCard key={k} kind={k} editing={editing} items={checklist.filter((c) => c.kind === k).sort((a, b) => a.position - b.position)} />
+          <ChecklistCard key={k} kind={k} editing={editing} labels={labels} preview={preview} items={checklist.filter((c) => c.kind === k).sort((a, b) => a.position - b.position)} />
         ))}
       </div>
     </div>

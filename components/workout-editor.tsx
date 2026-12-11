@@ -6,7 +6,7 @@ import { useMemo, useState, useTransition } from "react";
 import { deleteWorkout, finishWorkout, saveExercise, saveTabOrder, saveWorkout } from "@/app/actions/lift";
 import { groupSets, isDone, setsDone, shouldGoUp, volume, type Best } from "@/lib/lift";
 import { longDate } from "@/lib/time";
-import { type LiftImage, type ChecklistItem, type ChecklistKind, type Exercise, type SessionWithSets, type SetRow, type Units } from "@/lib/types";
+import { hasTick, kindLabel, kindTab, toggleTick, type ChecklistLabels, type LiftImage, type ChecklistItem, type ChecklistKind, type Exercise, type SessionWithSets, type SetRow, type Units } from "@/lib/types";
 import { fmtBig, fmtWeight, fromUnit, stepFor, toUnit } from "@/lib/units";
 import { IconCheck, IconPlus, IconTrophy, IconX } from "./icons";
 import { ConfirmDelete } from "./confirm-delete";
@@ -14,6 +14,7 @@ import { Gallery } from "./gallery";
 import { WorkoutShare } from "./share-cards";
 import { ShareLink } from "./share-link";
 import { NumField } from "./num-field";
+import { AddBox } from "./add-box";
 import { SaveBadge, useAutosave } from "./use-autosave";
 import { Sortable, moveItem } from "./reorder";
 import { Badge, Button, Card, Empty, Input, Label, PageHeader, Progress, Textarea, buttonClass, cx } from "./ui";
@@ -109,7 +110,7 @@ function Checklist({ items, done, onToggle, empty }: { items: ChecklistItem[]; d
   return (
     <ul className="grid gap-2">
       {items.map((i) => {
-        const on = done.includes(i.body);
+        const on = hasTick(done, i.body);
         return (
           <li key={i.id}>
             <button
@@ -139,6 +140,7 @@ export function WorkoutEditor({
   nextName,
   preview = false,
   tabOrder = [],
+  labels = {},
   share,
   images = [],
   userId,
@@ -155,6 +157,8 @@ export function WorkoutEditor({
   preview?: boolean;
   /** Your order for the tabs (saved in Settings data); empty = Pre-lift, Workout, Post-lift, Refuel. */
   tabOrder?: string[];
+  /** Checklist names from Key notes. */
+  labels?: ChecklistLabels;
   /** Finished workouts: username for the picture, and whether the Discord channel is set up. */
   share?: { handle: string; discord: boolean };
   /** This workout's photos; the first goes on the share picture. */
@@ -173,7 +177,6 @@ export function WorkoutEditor({
   const [date, setDate] = useState(session.date);
   /** Only weights you touch are sent, so an old workout never overwrites newer split weights. */
   const [next, setNext] = useState<Record<string, number | null>>({});
-  const [extra, setExtra] = useState("");
   const [msg, setMsg] = useState("");
   const [pending, start] = useTransition();
   const [exList, setExList] = useState(split);
@@ -184,7 +187,7 @@ export function WorkoutEditor({
   const preItems = items("pre");
   const postItems = items("post");
   const refuelItems = items("refuel");
-  const count = (list: ChecklistItem[], done: string[]) => list.filter((i) => done.includes(i.body)).length;
+  const count = (list: ChecklistItem[], done: string[]) => list.filter((i) => hasTick(done, i.body)).length;
 
   const DEFAULT_ORDER: Tab[] = ["pre", "workout", "post", "refuel"];
   const [order, setOrder] = useState<Tab[]>(() => (tabOrder.length === 4 && DEFAULT_ORDER.every((k) => tabOrder.includes(k)) ? (tabOrder as Tab[]) : DEFAULT_ORDER));
@@ -218,7 +221,7 @@ export function WorkoutEditor({
   const inGroup = (g: Group, s: SetRow) => s.position === g.position && s.name === g.name;
   const step = stepFor(units);
 
-  const toggle = (list: string[], set: (v: string[]) => void, body: string) => set(list.includes(body) ? list.filter((b) => b !== body) : [...list, body]);
+  const toggle = (list: string[], set: (v: string[]) => void, body: string) => set(toggleTick(list, body));
 
   const patchSet = (id: string, patch: Partial<SetRow>) =>
     setSets((all) => {
@@ -242,12 +245,11 @@ export function WorkoutEditor({
       if (!gone) return all;
       return all.filter((s) => s.id !== id).map((s) => (s.position === gone.position && s.name === gone.name && s.set_no > gone.set_no ? { ...s, set_no: s.set_no - 1 } : s));
     });
-  const addExercise = () => {
-    const name = extra.trim();
+  const addExercise = (raw: string) => {
+    const name = raw.trim();
     if (!name) return;
     const pos = Math.max(-1, ...sets.map((s) => s.position)) + 1;
     setSets((all) => [...all, ...[1, 2, 3].map((n) => ({ id: newId(), session_id: session.id, exercise_id: null, name, target_reps: "", position: pos, set_no: n, weight_lb: null, reps: null, done: false }))]);
-    setExtra("");
   };
 
   const nextWeight = (exId: string) => (exId in next ? next[exId] : (splitById.get(exId)?.weight_lb ?? null));
@@ -270,10 +272,10 @@ export function WorkoutEditor({
   };
 
   const TABS: [Tab, string, string][] = [
-    ["pre", "Pre-lift", `${count(preItems, pre)}/${preItems.length}`],
+    ["pre", kindTab(labels, "pre"), `${count(preItems, pre)}/${preItems.length}`],
     ["workout", "Workout", `${doneCount}/${sets.length}`],
-    ["post", "Post-lift", `${count(postItems, post)}/${postItems.length}`],
-    ["refuel", "Refuel", `${count(refuelItems, refuel)}/${refuelItems.length}`],
+    ["post", kindTab(labels, "post"), `${count(postItems, post)}/${postItems.length}`],
+    ["refuel", kindTab(labels, "refuel"), `${count(refuelItems, refuel)}/${refuelItems.length}`],
   ];
 
   return (
@@ -359,7 +361,7 @@ export function WorkoutEditor({
       )}
 
       {tab === "pre" && (
-        <Card title="Pre-lift checklist">
+        <Card title={kindLabel(labels, "pre")}>
           <Checklist items={preItems} done={pre} onToggle={(b) => toggle(pre, setPre, b)} empty="Add your pre-lift checklist in Key notes" />
         </Card>
       )}
@@ -468,19 +470,8 @@ export function WorkoutEditor({
           })}
 
           <Card>
-            <Label htmlFor="extra">Add an exercise to this workout only</Label>
-            <form
-              className="flex gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                addExercise();
-              }}
-            >
-              <Input id="extra" value={extra} onChange={(e) => setExtra(e.target.value)} maxLength={80} placeholder="e.g. Face pulls" />
-              <Button type="submit" variant="subtle" disabled={!extra.trim()}>
-                Add
-              </Button>
-            </form>
+            <p className="mb-1.5 text-[14px] font-medium">Add an exercise to this workout only</p>
+            <AddBox label="Add an exercise to this workout only" maxLength={80} placeholder="e.g. Face pulls" onAdd={addExercise} />
             <p className="mt-2 text-[12px] text-muted">
               To change it for every workout, edit your{" "}
               <Link href="/split" className="text-accent">
@@ -494,7 +485,7 @@ export function WorkoutEditor({
 
       {tab === "post" && (
         <>
-          <Card title="Post-lift checklist">
+          <Card title={kindLabel(labels, "post")}>
             <Checklist items={postItems} done={post} onToggle={(b) => toggle(post, setPost, b)} empty="Add your post-lift checklist in Key notes" />
           </Card>
           <Card title="After the workout">
@@ -519,7 +510,7 @@ export function WorkoutEditor({
       )}
 
       {tab === "refuel" && (
-        <Card title="Refueling">
+        <Card title={kindLabel(labels, "refuel")}>
           <Checklist items={refuelItems} done={refuel} onToggle={(b) => toggle(refuel, setRefuel, b)} empty="Add your refueling list in Key notes" />
         </Card>
       )}

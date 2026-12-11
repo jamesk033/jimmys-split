@@ -1,6 +1,6 @@
 import { bestsIn, isWorkout } from "./lift";
 import { daysBetween, weekdayOf } from "./time";
-import type { ChecklistItem, SessionWithSets } from "./types";
+import { hasTick, kindLabel, type ChecklistItem, type ChecklistLabels, type SessionWithSets } from "./types";
 
 /** One condition: how many comparable workouts had it, and how many of those set a PR. */
 export interface CondRow {
@@ -38,7 +38,7 @@ const order = (s: SessionWithSets) => s.date + s.started_at;
  * items count for the workout after (they happen once the lifting is over). PRs follow `prsIn`: beating every
  * earlier workout's estimated max on a lift; first-time lifts don't count, so workouts with only new lifts are skipped.
  */
-export function liftConditions(sessions: SessionWithSets[], checklist: ChecklistItem[]): LiftConditions {
+export function liftConditions(sessions: SessionWithSets[], checklist: ChecklistItem[], labels: ChecklistLabels = {}): LiftConditions {
   const done = sessions.filter(isWorkout).sort((a, b) => order(a).localeCompare(order(b)));
   const best = new Map<string, number>();
   const rows: { s: SessionWithSets; prev: SessionWithSets | null; pr: boolean }[] = [];
@@ -70,7 +70,7 @@ export function liftConditions(sessions: SessionWithSets[], checklist: Checklist
     (kind: ChecklistItem["kind"]) =>
       items(kind).flatMap((c) => {
         const src = (r: (typeof rows)[number]) => (prevOf ? r.prev : r.s);
-        return [row(`${c.body}: done`, (r) => !!src(r) && src(r)![field].includes(c.body)), row(`${c.body}: missed`, (r) => !!src(r) && !src(r)![field].includes(c.body))];
+        return [row(`${c.body}: done`, (r) => !!src(r) && hasTick(src(r)![field], c.body)), row(`${c.body}: missed`, (r) => !!src(r) && !hasTick(src(r)![field], c.body))];
       });
 
   const restBucket = (r: (typeof rows)[number]) => {
@@ -79,9 +79,9 @@ export function liftConditions(sessions: SessionWithSets[], checklist: Checklist
     return gap <= 1 ? "Back to back" : gap === 2 ? "1 rest day" : gap === 3 ? "2 rest days" : "3+ rest days";
   };
   const groups: CondGroup[] = [
-    { title: "Pre-lift checklist", note: "Ticked before that workout", rows: ticks("pre_done", false)("pre") },
-    { title: "Post-lift checklist", note: "Ticked after the workout before", rows: ticks("post_done", true)("post") },
-    { title: "Refueling", note: "Ticked after the workout before", rows: ticks("refuel_done", true)("refuel") },
+    { title: kindLabel(labels, "pre"), note: "Ticked before that workout", rows: ticks("pre_done", false)("pre") },
+    { title: kindLabel(labels, "post"), note: "Ticked after the workout before", rows: ticks("post_done", true)("post") },
+    { title: kindLabel(labels, "refuel"), note: "Ticked after the workout before", rows: ticks("refuel_done", true)("refuel") },
     { title: "Rest before", note: "Days since the workout before", rows: ["Back to back", "1 rest day", "2 rest days", "3+ rest days"].map((b) => row(b, (r) => restBucket(r) === b)) },
     { title: "Day of the split", note: "", rows: [...new Set(rows.map((r) => r.s.day_name || "Workout"))].map((d) => row(d, (r) => (r.s.day_name || "Workout") === d)) },
     { title: "Day of the week", note: "", rows: [1, 2, 3, 4, 5, 6, 0].map((w) => row(WEEKDAYS[w], (r) => weekdayOf(r.s.date) === w)) },

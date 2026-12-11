@@ -2,6 +2,25 @@ export type Units = "lb" | "kg";
 export type ChecklistKind = "pre" | "post" | "refuel";
 
 export const KIND_LABEL: Record<ChecklistKind, string> = { pre: "Pre-lift checklist", post: "Post-lift checklist", refuel: "Refueling" };
+const KIND_TAB: Record<ChecklistKind, string> = { pre: "Pre-lift", post: "Post-lift", refuel: "Refuel" };
+/** Checklist ticks match regardless of capital letters, so Title Case edits keep old ticks. */
+const tickKey = (s: string) => s.trim().toLowerCase();
+export const hasTick = (done: string[], body: string) => done.some((d) => tickKey(d) === tickKey(body));
+export const toggleTick = (done: string[], body: string) => (hasTick(done, body) ? done.filter((d) => tickKey(d) !== tickKey(body)) : [...done, body]);
+export type ChecklistLabels = Partial<Record<ChecklistKind, string>>;
+/** A checklist's name: the user's own (Key notes) or the default. */
+export const kindLabel = (labels: ChecklistLabels | undefined, k: ChecklistKind) => labels?.[k]?.trim() || KIND_LABEL[k];
+/** The workout tab's name: the user's own name, or the short default. */
+export const kindTab = (labels: ChecklistLabels | undefined, k: ChecklistKind) => labels?.[k]?.trim() || KIND_TAB[k];
+export function parseLabels(raw: unknown): ChecklistLabels {
+  const out: ChecklistLabels = {};
+  if (raw && typeof raw === "object")
+    for (const k of ["pre", "post", "refuel"] as const) {
+      const v = (raw as Record<string, unknown>)[k];
+      if (typeof v === "string" && v.trim()) out[k] = v.trim().slice(0, 60);
+    }
+  return out;
+}
 
 export interface LiftSettings {
   user_id: string;
@@ -13,6 +32,8 @@ export interface LiftSettings {
   tab_order: string[];
   /** Sidebar page order (0007). Empty = default. */
   nav_order: string[];
+  /** Checklist names (0008). Empty = default. */
+  checklist_labels: ChecklistLabels;
 }
 
 /** One lift in the exercise list. Weight lives here so it carries across every day that uses it. */

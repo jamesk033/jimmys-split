@@ -1,5 +1,6 @@
 "use client";
 import { dayKey, twinsOf } from "@/lib/twins";
+import { AddBox } from "./add-box";
 import { titleCase } from "@/lib/title-case";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
@@ -84,12 +85,12 @@ function SortableItem({ id, label, className, children }: { id: string; label: s
 
 function DayCard({ day, index, grip, exercises, units, onDeleted, preview, twins = 0 }: { day: WorkoutDay; index: number; grip: React.ReactNode; exercises: Exercise[]; units: Units; onDeleted: () => void; preview: boolean; twins?: number }) {
   const router = useRouter();
-  const [name, setName] = useState(day.name);
+  const [name, setName] = useState(() => titleCase(day.name));
   const [ids, setIds] = useState(day.exerciseIds);
   const [pick, setPick] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   const [err, setErr] = useState("");
-  const [pending, start] = useTransition();
+  const [, start] = useTransition();
   const byId = new Map(exercises.map((e) => [e.id, e]));
   const byName = new Map(exercises.map((e) => [e.name.trim().toLowerCase(), e.id]));
   const nameSave = useAutosave({ id: day.id, name: name.trim() || day.name }, saveDay, { enabled: !preview });
@@ -109,28 +110,29 @@ function DayCard({ day, index, grip, exercises, units, onDeleted, preview, twins
         if (res.ok && (refresh || twins > 0)) router.refresh();
       });
   };
-  const add = () => {
-    const n = pick.trim();
-    if (!n) return;
+  const add = async (n: string): Promise<boolean> => {
+    if (preview) return false;
     const existing = byName.get(n.toLowerCase());
-    if (existing && ids.includes(existing)) return setErr(`${byId.get(existing)?.name ?? n} is already on ${name || day.name}.`);
-    if (existing) {
-      setErr("");
-      commit([...ids, existing]);
-      setPick("");
-      return;
+    if (existing && ids.includes(existing)) {
+      setErr(`${byId.get(existing)?.name ?? n} is already on ${name || day.name}.`);
+      return false;
     }
-    start(async () => {
-      setErr("");
-      // One server step: make the exercise and put it on this day together.
-      const res = await addToDay(day.id, n);
-      if (!res.ok || !res.id) return setErr(res.ok ? "Couldn't add it." : res.error);
-      const next = [...ids, res.id];
-      setIds(next);
-      setEditing(`${res.id}-${next.length - 1}`);
-      setPick("");
-      router.refresh();
-    });
+    setErr("");
+    if (existing) {
+      commit([...ids, existing]);
+      return true;
+    }
+    // One server step: make the exercise and put it on this day together.
+    const res = await addToDay(day.id, n);
+    if (!res.ok || !res.id) {
+      setErr(res.ok ? "Couldn't add it." : res.error);
+      return false;
+    }
+    const next = [...ids, res.id];
+    setIds(next);
+    setEditing(`${res.id}-${next.length - 1}`);
+    router.refresh();
+    return true;
   };
 
   return (
@@ -138,7 +140,7 @@ function DayCard({ day, index, grip, exercises, units, onDeleted, preview, twins
       <div className="flex items-center gap-1">
         {grip}
         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-panel2 text-[13px] font-semibold tabular-nums text-muted">{index + 1}</span>
-        <Input aria-label="Day name" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} className="ml-1 min-w-0 flex-1 border-transparent bg-transparent px-2 font-semibold focus:bg-bg" />
+        <Input aria-label="Day name" value={name} onChange={(e) => setName(e.target.value)} onBlur={() => setName((x) => titleCase(x))} maxLength={60} className="ml-1 min-w-0 flex-1 border-transparent bg-transparent px-2 font-semibold focus:bg-bg" />
         <ConfirmDelete
           label={`Delete ${day.name}`}
           className="min-h-11 min-w-11"
@@ -200,14 +202,24 @@ function DayCard({ day, index, grip, exercises, units, onDeleted, preview, twins
         <p className="px-1 py-2 text-[14px] text-muted">No exercises on this day yet.</p>
       )}
 
-      <form
-        className="flex gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          add();
-        }}
-      >
-        <Input aria-label={`Add an exercise to ${day.name}`} list={`ex-${day.id}`} value={pick} onChange={(e) => { setPick(e.target.value); setErr(""); }} maxLength={120} placeholder="Add an exercise" className={dupe ? "border-amber-400/70" : undefined} />
+      <div>
+        <AddBox
+          label={`Add an exercise to ${day.name}`}
+          list={`ex-${day.id}`}
+          maxLength={120}
+          placeholder="Add an exercise"
+          disabled={preview}
+          className={dupe ? "border-amber-400/70" : undefined}
+          onTyping={(v) => {
+            setPick(v);
+            setErr("");
+          }}
+          pick={(v) => {
+            const id = byName.get(v.trim().toLowerCase());
+            return !!id && !ids.includes(id);
+          }}
+          onAdd={add}
+        />
         <datalist id={`ex-${day.id}`}>
           {exercises.map((e) => (
             <option key={e.id} value={e.name}>
@@ -215,10 +227,7 @@ function DayCard({ day, index, grip, exercises, units, onDeleted, preview, twins
             </option>
           ))}
         </datalist>
-        <Button type="submit" variant="subtle" disabled={!pick.trim() || pending || preview || dupe}>
-          Add
-        </Button>
-      </form>
+      </div>
       {dupe && <p className="text-[13px] font-semibold text-amber-300">{byId.get(byName.get(pick.trim().toLowerCase())!)?.name} is already on this day.</p>}
       {twice.length > 0 && <p className="text-[13px] font-semibold text-amber-300">On this day twice: {twice.join(", ")}. Remove one with its ✕.</p>}
       {err && <p className="text-[13px] text-loss">{err}</p>}
@@ -229,8 +238,7 @@ function DayCard({ day, index, grip, exercises, units, onDeleted, preview, twins
 function Rotation({ days, exercises, units, preview }: { days: WorkoutDay[]; exercises: Exercise[]; units: Units; preview: boolean }) {
   const router = useRouter();
   const [order, setOrder] = useState(days);
-  const [name, setName] = useState("");
-  const [pending, start] = useTransition();
+  const [, start] = useTransition();
   useEffect(() => setOrder(days), [days]);
   return (
     <div className="grid gap-3">
@@ -266,25 +274,17 @@ function Rotation({ days, exercises, units, preview }: { days: WorkoutDay[]; exe
       ) : (
         <Empty title="No workout days yet">Add one below, or use Edit as text to type in your whole split.</Empty>
       )}
-      <form
-        className="flex gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!name.trim()) return;
-          start(async () => {
-            const res = await saveDay({ name: name.trim() });
-            if (res.ok) {
-              setName("");
-              router.refresh();
-            }
-          });
+      <AddBox
+        label="New day name"
+        maxLength={60}
+        placeholder="New day, e.g. Push"
+        disabled={preview}
+        onAdd={async (t) => {
+          const res = await saveDay({ name: t });
+          if (!res.ok) return false;
+          router.refresh();
         }}
-      >
-        <Input aria-label="New day name" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="New day, e.g. C Upper 1" />
-        <Button type="submit" variant="subtle" disabled={pending || !name.trim() || preview}>
-          Add day
-        </Button>
-      </form>
+      />
     </div>
   );
 }
@@ -410,13 +410,13 @@ function ImportCard({ units, startOpen, preview }: { units: Units; startOpen: bo
 
 /** Every detail of one exercise, saving on its own. Used in a day and in the exercise list. */
 function ExerciseFields({ ex, units, onDelete, deleteLabel, preview }: { ex: Exercise; units: Units; onDelete?: () => Promise<void>; deleteLabel?: string; preview: boolean }) {
-  const [v, setV] = useState({ muscle: ex.muscle, name: ex.name, equipment: ex.equipment, sets: ex.sets, reps: ex.reps, weight_lb: ex.weight_lb, note: ex.note, alternative: ex.alternative });
+  const [v, setV] = useState({ muscle: ex.muscle, name: titleCase(ex.name), equipment: ex.equipment, sets: ex.sets, reps: ex.reps, weight_lb: ex.weight_lb, note: ex.note, alternative: ex.alternative });
   const save = useAutosave({ id: ex.id, ...v, name: v.name.trim() || ex.name }, saveExercise, { enabled: !preview });
   return (
     <div className="grid min-w-0 gap-2">
       <label className="grid min-w-0 gap-1 text-[12px] text-muted">
         Exercise
-        <Input value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} maxLength={120} />
+        <Input value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} onBlur={() => setV((x) => ({ ...x, name: titleCase(x.name) }))} maxLength={120} />
       </label>
       <div className="grid grid-cols-2 gap-2">
         <label className="grid min-w-0 gap-1 text-[12px] text-muted">
@@ -489,7 +489,7 @@ function ExerciseList({ exercises, days, units, preview }: { exercises: Exercise
   const [list, setList] = useState(exercises);
   const [err, setErr] = useState("");
   const [name, setName] = useState("");
-  const [onDays, setOnDays] = useState<string[]>([]);
+  const [added, setAdded] = useState<string[]>([]);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
   useEffect(() => setList(exercises), [exercises]);
@@ -501,30 +501,8 @@ function ExerciseList({ exercises, days, units, preview }: { exercises: Exercise
     <div className="grid gap-4">
       <Card title="Add an exercise">
         {days.length ? (
-          <form
-            className="grid gap-3"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const n = name.trim();
-              if (!n || !onDays.length) return;
-              start(async () => {
-                setMsg(null);
-                // Put it on each picked day; the first one creates it, the rest reuse it.
-                const picked = days.filter((d) => onDays.includes(d.id) && !hasIt(d));
-                // Same-name days copy each other, so add once per name.
-                const once = picked.filter((d, i) => picked.findIndex((x) => dayKey(x.name) === dayKey(d.name)) === i);
-                for (const dayId of once.map((d) => d.id)) {
-                  const res = await addToDay(dayId, n);
-                  if (!res.ok) return setMsg({ ok: false, text: res.error });
-                }
-                setMsg({ ok: true, text: `Added ${n} to ${picked.length} ${picked.length === 1 ? "day" : "days"}. Tap it below to fill in the details.` });
-                setName("");
-                setOnDays([]);
-                router.refresh();
-              });
-            }}
-          >
-            <Input aria-label="Exercise name" list="ex-all" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} placeholder="Exercise name, e.g. Face pulls" />
+          <div className="grid gap-3">
+            <Input aria-label="Exercise name" list="ex-all" value={name} onChange={(e) => { setName(e.target.value); setMsg(null); }} onBlur={() => setName((x) => titleCase(x))} maxLength={120} placeholder="Exercise name, e.g. Face pulls" />
             <datalist id="ex-all">
               {exercises.map((e) => (
                 <option key={e.id} value={e.name}>
@@ -533,24 +511,29 @@ function ExerciseList({ exercises, days, units, preview }: { exercises: Exercise
               ))}
             </datalist>
             <div>
-              <p className="mb-1.5 text-[13px] text-muted">Put it on these days</p>
+              <p className="mb-1.5 text-[13px] text-muted">Tap a day to put it there</p>
               <div className="flex flex-wrap gap-1.5">
                 {days.map((d) => {
-                  const already = hasIt(d);
-                  const on = !already && onDays.includes(d.id);
+                  const already = hasIt(d) || added.includes(dayKey(d.name) + "|" + name.trim().toLowerCase());
                   return (
                     <button
                       key={d.id}
                       type="button"
-                      aria-pressed={on}
-                      disabled={already}
+                      disabled={already || !name.trim() || pending || preview}
                       title={already ? "Already on this day" : undefined}
                       onClick={() => {
-                        // Same-name days are one workout: pick them together.
-                        const group = [d.id, ...twinsOf(days, d.id).map((t) => t.id)];
-                        setOnDays((x) => (on ? x.filter((y) => !group.includes(y)) : [...new Set([...x, ...group])]));
+                        const n = titleCase(name.trim());
+                        start(async () => {
+                          setMsg(null);
+                          // Same-name days copy each other on the server, so one add covers them all.
+                          const res = await addToDay(d.id, n);
+                          if (!res.ok) return setMsg({ ok: false, text: res.error });
+                          setAdded((a) => [...a, dayKey(d.name) + "|" + n.toLowerCase()]);
+                          setMsg({ ok: true, text: `Added ${n} to ${titleCase(d.name)}. Tap it below to fill in the details.` });
+                          router.refresh();
+                        });
                       }}
-                      className={cx("min-h-10 rounded-lg border px-3 text-[14px]", already ? "border-amber-400/50 bg-amber-400/10 text-amber-300" : on ? "border-accent bg-accent/15 font-semibold text-ink" : "border-line bg-bg text-muted hover:text-ink")}
+                      className={cx("min-h-10 rounded-lg border px-3 text-[14px] disabled:cursor-default", already ? "border-win/50 bg-win/10 text-win" : "border-line bg-bg text-muted hover:text-ink disabled:opacity-50")}
                     >
                       {titleCase(d.name)}
                       {already && " ✓"}
@@ -559,19 +542,8 @@ function ExerciseList({ exercises, days, units, preview }: { exercises: Exercise
                 })}
               </div>
             </div>
-            {days.some(hasIt) && (
-              <p className="text-[13px] font-semibold text-amber-300">
-                Already on {days.filter(hasIt).map((d) => d.name).join(", ")}. Those days are skipped.
-              </p>
-            )}
-            <div className="flex flex-wrap items-center gap-3">
-              <Button type="submit" disabled={pending || preview || !name.trim() || !onDays.filter((id) => !days.some((d) => d.id === id && hasIt(d))).length}>
-                {pending ? "Adding…" : "Add exercise"}
-              </Button>
-              {!onDays.length && name.trim() && <span className="text-[13px] text-muted">Pick at least one day.</span>}
-              {msg && <span className={cx("text-[13px]", msg.ok ? "text-win" : "text-loss")}>{msg.text}</span>}
-            </div>
-          </form>
+            {msg && <p className={cx("text-[13px]", msg.ok ? "text-win" : "text-loss")}>{msg.text}</p>}
+          </div>
         ) : (
           <p className="text-[14px] text-muted">Add a day on the Days tab first.</p>
         )}

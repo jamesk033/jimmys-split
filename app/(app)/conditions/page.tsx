@@ -12,7 +12,7 @@ export default async function ConditionsPage() {
   return (
     <>
       <PageHeader title="Conditions" sub="What shows up on your PR days compared with your flat days" />
-      <ConditionsView data={liftConditions(sessions, checklist)} />
+      <ConditionsView data={liftConditions(sessions, checklist, ctx.settings.checklist_labels)} />
     </>
   );
 }
