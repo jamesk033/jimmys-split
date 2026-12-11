@@ -529,10 +529,16 @@ export async function saveWorkout(raw: unknown): Promise<ActionResult> {
   return { ok: true, id: w.id };
 }
 
-export async function finishWorkout(id: string): Promise<ActionResult> {
+/** Finishes the workout; `durationSec` is the Stopwatch's Workout duration (null when it wasn't used). */
+export async function finishWorkout(id: string, durationSec: number | null = null): Promise<ActionResult> {
   if (!uuid.safeParse(id).success) return { ok: false, error: "Unknown workout." };
+  const dur = durationSec !== null && Number.isFinite(durationSec) ? Math.max(0, Math.min(86400, Math.round(durationSec))) : null;
   const ctx = await getContext();
-  const { error } = await ctx.supabase.from("lift_sessions").update({ status: "done", finished_at: new Date().toISOString() }).eq("id", id).eq("status", "active");
+  const { error } = await ctx.supabase
+    .from("lift_sessions")
+    .update({ status: "done", finished_at: new Date().toISOString(), ...(dur !== null ? { duration_sec: dur } : {}) })
+    .eq("id", id)
+    .eq("status", "active");
   revalidatePath("/", "layout");
   return error ? fail(error) : { ok: true, id };
 }

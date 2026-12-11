@@ -114,6 +114,8 @@ export interface Session {
   finished_at: string | null;
   /** Set when the workout picture went to the Discord channel (0005). */
   discord_posted_at?: string | null;
+  /** Workout duration in seconds from the Stopwatch, saved on Finish (0011). */
+  duration_sec?: number | null;
   /** Warmup sets per exercise position (0010). weight_lb null = used the recommended weight. */
   warmups?: Record<string, Warmup[]>;
   /** Public read-only link /l/<token>, null = off (0007). */
@@ -201,6 +203,7 @@ export function normalizeSession(r: Record<string, unknown>): Session {
     discord_posted_at: r.discord_posted_at ? String(r.discord_posted_at) : null,
     share_token: r.share_token ? String(r.share_token) : null,
     warmups: parseWarmups(r.warmups),
+    duration_sec: num(r.duration_sec),
   };
 }
 

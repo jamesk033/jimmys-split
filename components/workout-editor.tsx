@@ -14,6 +14,8 @@ import { Gallery } from "./gallery";
 import { WorkoutShare } from "./share-cards";
 import { ShareLink } from "./share-link";
 import { NumField } from "./num-field";
+import { StopwatchPanel } from "./stopwatch-panel";
+import { clearWatches, clock, workSeconds } from "@/lib/stopwatch";
 import { AddBox } from "./add-box";
 import { SaveBadge, useAutosave } from "./use-autosave";
 import { Sortable, moveItem } from "./reorder";
@@ -286,8 +288,9 @@ export function WorkoutEditor({
     start(async () => {
       setMsg("");
       await save.flush();
-      const res = await finishWorkout(session.id);
+      const res = await finishWorkout(session.id, workSeconds(session.id));
       if (!res.ok) return setMsg(res.error);
+      clearWatches(session.id);
       router.push(`/history/${session.id}?done=1`);
       router.refresh();
     });
@@ -308,6 +311,7 @@ export function WorkoutEditor({
 
   return (
     <div className="grid gap-4">
+      {live && <StopwatchPanel sessionId={session.id} />}
       <PageHeader
         eyebrow={live ? "Workout in progress" : longDate(date)}
         title={titleCase(session.day_name || "Workout")}
@@ -396,6 +400,14 @@ export function WorkoutEditor({
 
       {tab === "workout" && (
         <div className="grid gap-3">
+          {!live && session.duration_sec ? (
+            <Card>
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="text-[13px] font-semibold uppercase tracking-wide text-muted">Workout duration</span>
+                <span className="num text-[24px] font-bold tabular-nums">{clock(session.duration_sec * 1000)}</span>
+              </div>
+            </Card>
+          ) : null}
           {!groups.length && <Empty title="No exercises in this workout">Add one below, or set up your split first.</Empty>}
           {groups.map((g) => {
             const ex = g.exerciseId ? splitById.get(g.exerciseId) : undefined;
